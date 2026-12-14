@@ -1,3 +1,4 @@
+import { AppPreview } from './AppPreview';
 import React, { useState } from 'react';
 import {
   ArrowRight,
@@ -26,7 +27,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
   templates,
   isLoading
 }) => {
-  const [selectedUri, setSelectedUri] = useState<string>(resources[0]?.uri || '');
+  const [selectedUri, setSelectedUri] = useState<string>('');
   const [selectedTemplate, setSelectedTemplate] = useState<ResourceTemplateItem | null>(null);
   const [templateParams, setTemplateParams] = useState<Record<string, string>>({});
   const [search, setSearch] = useState('');
@@ -37,7 +38,7 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
   const [error, setError] = useState<string | null>(null);
 
   React.useEffect(() => {
-    if (!selectedUri && resources.length > 0) {
+    if (!selectedUri && !selectedTemplate && resources.length > 0 && !resources[0].uri.startsWith('ui://')) {
       handleSelectResource(resources[0]);
     }
   }, [resources, selectedUri]);
@@ -320,6 +321,10 @@ export const ResourcesView: React.FC<ResourcesViewProps> = ({
                   {content.contents[0].mimeType || 'text/plain'}
                 </Badge>
               </div>
+              {selectedUri.startsWith('ui://') && content.contents[0].uri === selectedUri &&
+                content.contents[0].mimeType?.replace(/\s/g, '') === 'text/html;profile=mcp-app' &&
+                typeof content.contents[0].text === 'string' &&
+                <AppPreview key={selectedUri} html={content.contents[0].text} />}
               <pre className="code-block whitespace-pre-wrap">
                 {content.contents[0].text}
               </pre>

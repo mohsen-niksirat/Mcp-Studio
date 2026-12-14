@@ -411,7 +411,7 @@ export const App: React.FC = () => {
           )}
 
           {activeTab === 'resources' && (
-            <ResourcesView
+            <ResourcesView key={activeState?.config.id}
               resources={resources}
               templates={templates}
               isLoading={isLoadingEntities}

@@ -1,3 +1,4 @@
+import { Registry } from './Registry';
 import { StudioDialog } from '../ui/StudioDialog';
 import React, { useState, useEffect } from 'react';
 import { Download, Globe, Plus, Server, Terminal, X } from 'lucide-react';
@@ -58,7 +59,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
   onServerAdded,
   initialTab = 'create'
 }) => {
-  const [tab, setTab] = useState<'create' | 'import'>(initialTab);
+  const [tab, setTab] = useState<'create' | 'import' | 'registry'>(initialTab);
   const [name, setName] = useState('');
   const [transport, setTransport] = useState<TransportType>('stdio');
   const [command, setCommand] = useState('npx');
@@ -241,7 +242,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
         </div>
 
         {/* Tabs */}
-        <div className="flex border-b border-surface-800 px-5">
+        <div className="flex flex-wrap border-b border-surface-800 px-5">
           <button
             onClick={() => setTab('create')}
             className={cn(
@@ -265,6 +266,8 @@ export const ServerModal: React.FC<ServerModalProps> = ({
             <Download className="h-3.5 w-3.5" />
             <span>Auto-Import (Claude & Cursor)</span>
           </button>
+          <button type="button" className="p-3 text-xs text-brand-300" aria-pressed={tab === 'registry'}
+            onClick={() => { setError(null); setTab('registry'); }}>Registry</button>
         </div>
 
         {/* Content */}
@@ -275,7 +278,13 @@ export const ServerModal: React.FC<ServerModalProps> = ({
             </div>
           )}
 
-          {tab === 'create' ? (
+          {tab === 'registry' ? <Registry choose={(server, remote) => {
+            setName(server);
+            setTransport(remote.type);
+            setUrl(remote.url);
+            setOauth(false);
+            setTab('create');
+          }} /> : tab === 'create' ? (
             <form onSubmit={handleCreate} className="space-y-4">
               <div>
                 <label htmlFor="server-name" className="block text-xs font-medium text-slate-300 mb-1.5">

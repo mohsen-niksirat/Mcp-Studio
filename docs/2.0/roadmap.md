@@ -209,3 +209,15 @@ accepts an injected invocation function or an active loopback Studio target.
 The UI and SDK share server/src/evaluate.ts. Verified exit codes 0, 1 and 2,
 server tests, 25 client tests, both type checks, build and 27 E2E tests.
 The GitHub CI step uses the bundled calculator. Remote CI is tracked separately.
+
+## Phase 09
+
+Verified a live query against the public registry v0.1 servers endpoint.
+Preview up to 20 entries. Registration and connection still require explicit
+selection. Browser tests use controlled responses for reproducibility.
+The [Apps protocol](https://apps.extensions.modelcontextprotocol.io/api/variables/app.LATEST_PROTOCOL_VERSION.html)
+is versioned independently. The resource preview supports initialization
+only, with an opaque frame origin and no privileged bridge operations.
+External assets, tool-only UI resources absent from the resource catalog,
+automatic tool-result delivery and vendor-specific extensions are out of scope.
+Server tests, 25 client tests, both type checks, production build and 33 browser tests passed. Browser time was 6.6 minutes.

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Discovery
+- Preview remote endpoints from the MCP Registry and inspect self-contained MCP Apps in an opt-in sandbox.
+
 ### Automation
 - Run versioned collections from the CLI and SDK with shared assertions, JSON reports and a CI calculator check.
 

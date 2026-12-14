@@ -422,3 +422,16 @@ const suite = JSON.parse(await readFile('examples/calculator.json', 'utf8'));
 const invoke = studioClient('http://127.0.0.1:4999', 'demo-mock-server');
 console.log(await runCollection(suite, invoke));
 ```
+
+## Registry and MCP Apps
+
+From Add Server, choose Registry. Search terms go to the official public MCP
+Registry. Review the publisher, endpoint and transport before saving.
+Only static HTTPS remotes are offered. No package is installed by search.
+
+In Resources, select a listed ui:// HTML resource with MIME type
+`text/html;profile=mcp-app`. Inspect the source before choosing **Run isolated
+preview**. The preview supports the 2026-01-26 initialization handshake
+and inline scripts. It does not grant tool calls, external requests through
+the host, conversation access or automatic result delivery. Use only trusted
+resources. Closing the preview removes the frame.
