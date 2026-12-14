@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 /**
@@ -5,7 +8,10 @@ import { defineConfig, devices } from '@playwright/test';
  * and the Vite dev server (which proxies /api and /ws to it) on :5173.
  * Playwright starts both and waits for their readiness URLs before running.
  */
+const production = process.env.MCP_E2E_PRODUCTION === '1';
 const isCI = !!process.env.CI;
+// The backend persists servers under os.homedir(). Never share a developer profile.
+const testHome = join(tmpdir(), 'mcp-studio-e2e-' + randomUUID());
 
 export default defineConfig({
   testDir: '.',
@@ -24,7 +30,7 @@ export default defineConfig({
   retries: isCI ? 2 : 0,
   reporter: isCI ? [['list'], ['html', { open: 'never' }]] : [['list']],
   use: {
-    baseURL: 'http://localhost:5173',
+    baseURL: production ? 'http://127.0.0.1:4999' : 'http://localhost:5173',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure'
   },
@@ -32,20 +38,29 @@ export default defineConfig({
     ? [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }]
     : [
         { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-        { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+        // On Windows, Firefox cold start and navigation alone consumed 53s in a retained trace.
+        { name: 'firefox', timeout: process.platform === 'win32' ? 180_000 : 90_000, use: { ...devices['Desktop Firefox'] } },
         { name: 'webkit', use: { ...devices['Desktop Safari'] } }
       ],
-  webServer: [
+  webServer: production ? {
+    command: 'node server/dist/index.js',
+    cwd: join(__dirname, '..'),
+    env: { HOME: testHome, USERPROFILE: testHome, PORT: '4999' },
+    url: 'http://127.0.0.1:4999/api/servers',
+    reuseExistingServer: false,
+    timeout: 120_000
+  } : [
     {
       command: 'pnpm --filter mcp-studio-server dev',
+      env: { HOME: testHome, USERPROFILE: testHome },
       url: 'http://localhost:4999/api/servers',
-      reuseExistingServer: !isCI,
+      reuseExistingServer: false,
       timeout: 120_000
     },
     {
       command: 'pnpm --filter mcp-studio-client dev',
       url: 'http://localhost:5173',
-      reuseExistingServer: !isCI,
+      reuseExistingServer: false,
       timeout: 120_000
     }
   ]

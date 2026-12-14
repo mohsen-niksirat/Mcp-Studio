@@ -1,0 +1,82 @@
+# Studio 2.0 engineering record
+
+2026-12-14 | Phase 00 complete | main b7c8a27, 1.5.3, clean at baseline.
+Client and server type checks passed. Production build passed. Production Playwright passed 12/12. See [audit](audit.md).
+
+## Research and decisions
+
+The [MCP release](https://blog.modelcontextprotocol.io/posts/2026-07-28/)
+and [specification](https://modelcontextprotocol.io/specification/2026-07-28)
+introduce a stateless core, multi-round-trip requests and extensions.
+Use separate profiles for current calls and legacy sessions. Capture revision
+and request context on each operation. Never retry a mutating call implicitly
+during fallback. Test profiles against independent servers before claiming support.
+
+[Inspector](https://github.com/modelcontextprotocol/inspector) targets deterministic
+testing. [Postman](https://learning.postman.com/docs/use/send-requests/protocols/mcp-requests/overview/)
+saves requests in collections. Measure the steps from a failed interactive call
+to a reproducible CLI assertion. Require identical error paths and normalized
+results in both surfaces. Include a keyboard-only run and focus recovery.
+
+Keep React and Express. Extract transport adapters behind a shared operation
+interface in server/src/mcp/client-manager.ts. listTools currently returns
+one response for both SDK and raw stdio calls, ignoring nextCursor. Aggregate
+pages with cycle and size limits, cancel on target change and reject partial
+results. Test empty intermediate pages and repeated cursors.
+
+e2e/playwright.config.ts serializes tests because the active server is global.
+Keep one worker until a two-client test proves switching targets cannot redirect
+a pending operation or mix results. Keep observed frames distinct from UI events.
+
+Follow [HTTP authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization).
+Bind grants to resources, keep credentials server-side and sanitize events before
+storage or UI delivery. Use synthetic sentinels in export tests. Importing config
+must not grant execution consent.
+
+## Ordered release gates
+
+| Phase | Required evidence |
+| --- | --- |
+| 00 | Baseline results, architecture inventory and compatibility matrix |
+| 01 | Legacy and current protocol tests including paging, cancellation and disconnect |
+| 02 | OAuth PKCE, denial, expiry, revocation and sanitized traces |
+| 03 | Accessible connect, inspect and save flow with visible focus |
+| 04 | Concurrent request correlation, dropped-event indication and explicit replay consent |
+| 05 | Real provider round trip with per-call approval and bounded tool loop |
+| 06 | Versioned fixtures and reproducible assertion reports |
+| 07 | Warmup, sample counts, latency percentiles and errors under bounded concurrency |
+| 08 | Same collection via SDK, CLI and CI with meaningful exit codes |
+| 09 | Registry preview before installation and isolated Apps with explicit permissions |
+| 10 | Clean install, upgrade, rollback, desktop launch and artifact checksums |
+
+Per phase run pnpm test, pnpm -r typecheck, pnpm build and pnpm --dir e2e test.
+Root tests omit Playwright. Local coverage includes Chromium, Firefox and WebKit.
+Review changes and regressions, update documentation, commit and push only on green.
+
+Baseline build passed. Server crash recovery timed out at 20 seconds under concurrent load and passed alone. Client passed 15/15. Playwright passed 11/12. Chromium found three matching entries. ServerStore defaults to the real home directory. Use a unique backend home for each run and refuse existing services.
+
+## Follow-up verification
+
+After isolating the server home the duplicate selector failure disappeared.
+A WebKit trace showed the preceding fake stdio server still connecting.
+Added an explicit disconnect before selecting the demo. Bound the chat test
+listener to its caller's IPv4 loopback address. The full pnpm test chain,
+both type checks and the production build passed. The cause of the earlier
+transient chat fetch failure remains unconfirmed.
+
+Development E2E results after the reset were 11/12 then 7/12. Firefox showed
+a network error while invoking the collection step. Other failures included
+timeouts and a non-OK disconnect response. With MCP_E2E_PRODUCTION=1 the
+compiled stack passed 11/12, with Firefox collections still failing.
+Do not promote this baseline until the full suite is green.
+Node emitted DEP0190 during stdio testing. Review process launch semantics
+before release. No security sign-off has been performed.
+
+## Phase 00 outcome
+
+The retained Firefox trace spent about 53 seconds in setup and navigation
+and stopped during argument entry. Allow 180 seconds total on Windows Firefox.
+No assertion timeout changed. Production Playwright passed 12/12 in 4.8 minutes
+with one worker and no retries. The earlier development-stack network errors
+remain unconfirmed. The installed SDK 1.32.1 declares 2025-11-25 as its latest
+revision. Phase 01 must verify negotiation separately from pagination.

@@ -24,6 +24,9 @@ export async function openApp(page: Page): Promise<void> {
  * instead of relying on the state a previous test may have left behind.
  */
 export async function connectDemoServer(page: Page): Promise<void> {
+  // Stop any pending stdio reconnect before the new page subscribes to state.
+  const reset = await page.request.post('/api/servers/disconnect');
+  expect(reset.ok()).toBe(true);
   await openApp(page);
 
   const navbar = page.getByRole('banner');
