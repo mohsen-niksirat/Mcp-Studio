@@ -47,6 +47,9 @@ export interface CrashEvent {
 }
 
 export interface JsonRpcMessageLog {
+  serverId?: string;
+  sequence?: number;
+  source?: 'sdk' | 'mock' | 'stdio';
   id: string;
   timestamp: number;
   direction: 'outgoing' | 'incoming';

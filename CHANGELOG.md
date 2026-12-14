@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Protocol Inspector
+- Correlate requests and responses by server, source, method and RPC ID.
+- Freeze the visible stream on pause and show gaps in retained frame sequences.
+- Send an eligible call to Tools Runner for manual review before execution.
+
 ### Workspace
 - Share modal focus handling across server management, code snippets and command search.
 - Announce the active command and scroll it into view during keyboard navigation.

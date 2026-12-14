@@ -1,3 +1,4 @@
+import { counterpart, gaps, reviewDraft } from './frames';
 import React, { useState } from 'react';
 import {
   Activity,
@@ -21,36 +22,28 @@ interface TrafficViewProps {
   onClear: () => void;
   /** Identity of the active server; changing it invalidates the history backfill. */
   activeServerId?: string;
+  availableTools: string[];
+  onReview: (name: string, args: Record<string, unknown>) => void;
 }
 
 /** Max rows rendered at once; beyond this the list is windowed. */
 const RENDER_WINDOW = 200;
 
-export const TrafficView: React.FC<TrafficViewProps> = ({ logs, onClear, activeServerId }) => {
-  const [selectedLog, setSelectedLog] = useState<JsonRpcMessageLog | null>(
-    logs[logs.length - 1] || null
-  );
+export const TrafficView: React.FC<TrafficViewProps> = ({ logs, onClear, activeServerId, availableTools, onReview }) => {
+  const [pin, setPin] = useState<string>();
+  const [snapshot, setSnapshot] = useState<JsonRpcMessageLog[]>();
+  const isPaused = !!snapshot;
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [directionFilter, setDirectionFilter] = useState<'all' | 'incoming' | 'outgoing'>('all');
   const [errorOnly, setErrorOnly] = useState(false);
-  const [isPaused, setIsPaused] = useState(false);
+
   const [copied, setCopied] = useState(false);
   /** Older frames fetched once from /api/logs; live appends come via WebSocket. */
   const [historicalLogs, setHistoricalLogs] = useState<JsonRpcMessageLog[] | null>(null);
   const [isFetching, setIsFetching] = useState(false);
   /** How many frames the server-side query should return. */
   const [logLimit, setLogLimit] = useState(500);
-
-  // Follow the newest frame unless the user pinned a selection or paused.
-  React.useEffect(() => {
-    if (!isPaused && logs.length > 0) {
-      const last = logs[logs.length - 1];
-      if (!selectedLog || last.id !== selectedLog.id) {
-        if (!selectedLog) setSelectedLog(last);
-      }
-    }
-  }, [logs, isPaused, selectedLog]);
 
   // Debounce the text filter so typing does not re-filter the whole buffer
   // on every keystroke.
@@ -94,19 +87,26 @@ export const TrafficView: React.FC<TrafficViewProps> = ({ logs, onClear, activeS
     return [...older, ...logs];
   }, [historicalLogs, logs]);
 
-  const filteredLogs = baseLogs.filter((l) => {
+  const frames = snapshot ?? baseLogs;
+  const missing = gaps(frames);
+  const scoped = frames.filter(l => !l.serverId || l.serverId === activeServerId);
+  const filteredLogs = scoped.filter((l) => {
     if (directionFilter !== 'all' && l.direction !== directionFilter) return false;
     if (errorOnly && !l.isError) return false;
     if (!debouncedSearch) return true;
     const needle = debouncedSearch.toLowerCase();
     const matchMethod = l.method?.toLowerCase().includes(needle);
-    const matchData = JSON.stringify(l.data).toLowerCase().includes(needle);
+    const matchData = (JSON.stringify(l.data) || '').toLowerCase().includes(needle);
     return matchMethod || matchData;
   });
 
   // Windowing: render at most the newest RENDER_WINDOW rows; older frames
   // stay available through the server query.
   const visibleLogs = filteredLogs.slice(-RENDER_WINDOW);
+
+  const selectedLog = scoped.find(l => l.id === pin) ?? visibleLogs[visibleLogs.length - 1] ?? null;
+  const pair = counterpart(scoped, selectedLog);
+  const draft = reviewDraft(selectedLog?.direction === 'outgoing' ? selectedLog : pair, activeServerId, availableTools);
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
@@ -116,6 +116,8 @@ export const TrafficView: React.FC<TrafficViewProps> = ({ logs, onClear, activeS
 
   const handleClear = () => {
     setHistoricalLogs(null);
+    setSnapshot(undefined);
+    setPin(undefined);
     onClear();
   };
 
@@ -139,7 +141,7 @@ export const TrafficView: React.FC<TrafficViewProps> = ({ logs, onClear, activeS
             <Button
               variant={isPaused ? 'secondary' : 'ghost'}
               size="icon"
-              onClick={() => setIsPaused(!isPaused)}
+              onClick={() => setSnapshot(isPaused ? undefined : baseLogs)}
               title={isPaused ? 'Resume stream' : 'Pause stream'}
               className={cn(isPaused && 'text-amber-300 border-amber-500/30')}
             >
@@ -202,10 +204,15 @@ export const TrafficView: React.FC<TrafficViewProps> = ({ logs, onClear, activeS
           </div>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2 px-3 py-2 text-xs text-slate-300 border-b border-surface-800">
+          <span>{isPaused ? 'Paused' : 'Live'} · {visibleLogs.length} of {filteredLogs.length} frames</span>
+          {missing > 0 && <span className="text-amber-200">{missing} missing from buffer</span>}
+          {pin && <Button size="sm" variant="ghost" onClick={() => setPin(undefined)}>Follow latest</Button>}
+        </div>
         <div className="flex-1 overflow-y-auto p-2 space-y-1">
           {visibleLogs.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-400 font-mono">
-              No JSON-RPC traffic recorded yet.
+              {scoped.length ? 'No frames match these filters.' : 'No JSON-RPC traffic recorded yet.'}
             </div>
           ) : (
             visibleLogs.map((log) => {
@@ -215,7 +222,7 @@ export const TrafficView: React.FC<TrafficViewProps> = ({ logs, onClear, activeS
               return (
                 <button
                   key={log.id}
-                  onClick={() => setSelectedLog(log)}
+                  onClick={() => setPin(log.id)}
                   className={cn(
                     'w-full text-left p-2.5 rounded-lg border transition-colors',
                     isSelected
@@ -299,6 +306,15 @@ export const TrafficView: React.FC<TrafficViewProps> = ({ logs, onClear, activeS
               </Button>
             </div>
 
+            <div className="flex flex-wrap items-center gap-2 px-4 py-2 border-b border-surface-800 text-xs text-slate-300">
+              <span className="font-mono">{selectedLog.source ?? 'local'} · {selectedLog.rpcId ?? 'unpaired'}</span>
+              {pair && <Button size="sm" onClick={() => setPin(pair.id)}>
+                {pair.direction === 'incoming' ? 'Show response' : 'Show request'}
+              </Button>}
+              {draft && <Button size="sm" onClick={() => onReview(draft.name, draft.args)}>
+                Review in Tools Runner
+              </Button>}
+            </div>
             <div className="flex-1 p-5 overflow-y-auto">
               <pre className="code-block leading-relaxed">
                 {JSON.stringify(selectedLog.data, null, 2)}

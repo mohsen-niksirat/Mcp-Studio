@@ -22,6 +22,7 @@ interface ToolsViewProps {
   tools: ToolItem[];
   isLoading: boolean;
   activeState?: ServerState | null;
+  draftArgs?: Record<string, unknown>;
   pendingSelectTool?: string | null;
   onPendingToolConsumed?: () => void;
 }
@@ -40,6 +41,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({
   tools,
   isLoading,
   activeState,
+  draftArgs,
   pendingSelectTool,
   onPendingToolConsumed
 }) => {
@@ -90,7 +92,10 @@ export const ToolsView: React.FC<ToolsViewProps> = ({
   React.useEffect(() => {
     if (!pendingSelectTool) return;
     const match = tools.find((t) => t.name === pendingSelectTool);
-    if (match) handleSelectTool(match);
+    if (match) {
+      handleSelectTool(match);
+      if (draftArgs) setFormValues(draftArgs);
+    }
     onPendingToolConsumed?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingSelectTool]);

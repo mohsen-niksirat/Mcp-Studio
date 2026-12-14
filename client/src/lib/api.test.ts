@@ -71,3 +71,14 @@ describe('api (standalone web fallback)', () => {
     expect(data.servers[0].transport).toBe('mock');
   });
 });
+
+it('retries an interrupted server list body without switching to offline mode', async () => {
+  const data = { servers: [], activeState: null };
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce({ ok: true, json: async () => { throw new Error('body timed out'); } })
+    .mockResolvedValueOnce({ ok: true, json: async () => data });
+  vi.stubGlobal('fetch', fetchMock);
+  await expect(api.getServers()).resolves.toEqual(data);
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+  expect(api.isWebStandalone()).toBe(false);
+});

@@ -31,5 +31,11 @@ test.describe('Tools runner', () => {
     // The request frame carries the arguments; the response carries the result.
     await expect(page.getByText(/multiply/).first()).toBeVisible();
     await expect(page.getByText(/56/).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Show request' }).click();
+    await expect(page.getByRole('button', { name: 'Show response' })).toBeVisible();
+    await page.getByRole('button', { name: 'Review in Tools Runner' }).click();
+    await expect(page.getByLabel(/^a\b/)).toHaveValue('7');
+    await expect(page.getByLabel(/^b\b/)).toHaveValue('8');
+    await expect(page.getByText('Success', { exact: true })).toHaveCount(0);
   });
 });

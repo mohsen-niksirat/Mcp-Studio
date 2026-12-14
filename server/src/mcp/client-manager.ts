@@ -124,6 +124,7 @@ export class MCPClientManager extends EventEmitter {
   private remoteTransport: SSEClientTransport | StreamableHTTPClientTransport | null = null;
   private mockServer: MockMCPServer = new MockMCPServer();
   private logs: JsonRpcMessageLog[] = [];
+  private logSequence = 0;
   private rpcIdCounter = 1;
   private pendingRequests: Map<string, PendingRequest> = new Map();
   private stdoutBuffer = '';
@@ -238,6 +239,9 @@ export class MCPClientManager extends EventEmitter {
 
   private addLog(log: Omit<JsonRpcMessageLog, 'id'>): JsonRpcMessageLog {
     const entry: JsonRpcMessageLog = {
+      serverId: this.activeState?.config.id,
+      sequence: ++this.logSequence,
+      source: this.activeState?.config.transport === 'mock' ? 'mock' : this.sseClient ? 'sdk' : 'stdio',
       ...log,
       data: publicTrace(log.data),
       id: `log-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`
@@ -723,18 +727,19 @@ export class MCPClientManager extends EventEmitter {
    * we own the frame), the SDK owns request ids; we still log the outgoing
    * frame so the inspector shows both directions.
    */
-  private sendSseRequest<T>(method: string, sdkCall: () => Promise<T>): Promise<T> {
+  private sendSseRequest<T>(method: string, sdkCall: () => Promise<T>, params?: unknown): Promise<T> {
     if (!this.sseClient) {
       return Promise.reject(new Error('No active SSE connection.'));
     }
     const rpcId = `sse-${this.rpcIdCounter++}`;
+    const serverId = this.activeState?.config.id;
     const start = Date.now();
-    this.addLog({
+    this.addLog({ serverId, source: 'sdk',
       timestamp: Date.now(),
       direction: 'outgoing',
       method,
       rpcId,
-      data: { jsonrpc: '2.0', id: rpcId, method }
+      data: { jsonrpc: '2.0', id: rpcId, method, params }
     });
 
     const pending = new Promise<T>((resolve, reject) => {
@@ -749,7 +754,7 @@ export class MCPClientManager extends EventEmitter {
         if (this.pendingRequests.get(key) === entry) {
           this.pendingRequests.delete(key);
         }
-        this.addLog({
+        this.addLog({ serverId, source: 'sdk',
           timestamp: Date.now(),
           direction: 'incoming',
           method,
@@ -771,7 +776,7 @@ export class MCPClientManager extends EventEmitter {
     sdkCall()
       .then((res) => {
         const latencyMs = Date.now() - start;
-        this.addLog({
+        this.addLog({ serverId, source: 'sdk',
           timestamp: Date.now(),
           direction: 'incoming',
           method,
@@ -789,7 +794,7 @@ export class MCPClientManager extends EventEmitter {
       })
       .catch((err) => {
         const latencyMs = Date.now() - start;
-        this.addLog({
+        this.addLog({ serverId, source: 'sdk',
           timestamp: Date.now(),
           direction: 'incoming',
           method,
@@ -1073,7 +1078,10 @@ export class MCPClientManager extends EventEmitter {
 
     const start = Date.now();
     if (this.activeState.config.transport === 'mock') {
+      const rpcId = 'mock-' + this.rpcIdCounter++;
+      const serverId = this.activeState.config.id;
       this.addLog({
+        rpcId, serverId, source: 'mock',
         timestamp: start,
         direction: 'outgoing',
         method: 'tools/call',
@@ -1084,6 +1092,7 @@ export class MCPClientManager extends EventEmitter {
       const latencyMs = Date.now() - start;
 
       this.addLog({
+        rpcId, serverId, source: 'mock',
         timestamp: Date.now(),
         direction: 'incoming',
         method: 'tools/call',
@@ -1099,7 +1108,7 @@ export class MCPClientManager extends EventEmitter {
 
     if (this.sseClient) {
       const res = await this.sendSseRequest('tools/call', () =>
-        this.sseClient!.callTool({ name, arguments: args })
+        this.sseClient!.callTool({ name, arguments: args }), { name, arguments: args }
       );
       return {
         ...(res as any),

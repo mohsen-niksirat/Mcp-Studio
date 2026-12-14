@@ -47,6 +47,7 @@ export const App: React.FC = () => {
   const [isServerModalOpen, setIsServerModalOpen] = useState(false);
   const [modalInitialTab, setModalInitialTab] = useState<'create' | 'import'>('create');
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+  const [draft, setDraft] = useState<Record<string, unknown>>();
   const [pendingTool, setPendingTool] = useState<string | null>(null);
   // Surfaced when the backend itself cannot be reached (distinct from
   // "no tools on the active server").
@@ -404,7 +405,8 @@ export const App: React.FC = () => {
               isLoading={isLoadingEntities}
               activeState={activeState}
               pendingSelectTool={pendingTool}
-              onPendingToolConsumed={() => setPendingTool(null)}
+              draftArgs={draft}
+              onPendingToolConsumed={() => { setPendingTool(null); setDraft(undefined); }}
             />
           )}
 
@@ -426,6 +428,13 @@ export const App: React.FC = () => {
 
           {activeTab === 'traffic' && (
             <TrafficView
+              key={activeState?.config.id}
+              availableTools={tools.map(tool => tool.name)}
+              onReview={(name, args) => {
+                setDraft(args);
+                setPendingTool(name);
+                setActiveTab('tools');
+              }}
               logs={logs}
               onClear={handleClearLogs}
               activeServerId={activeState?.config.id}

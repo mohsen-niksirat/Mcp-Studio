@@ -349,3 +349,15 @@ Use Ctrl+K (Cmd+K on macOS) to search workspaces and tools. Arrow keys change
 the highlighted command, Enter selects it and Escape returns focus to the
 previous control. If a catalog fails to load, use **Retry discovery** to
 refresh the lists without reconnecting.
+
+## Protocol Inspector
+
+Select a row to pin its details. Use **Show request** or **Show response**
+when an unambiguous counterpart exists. **Follow latest** releases the pin.
+Pause holds a snapshot while incoming traffic continues. Counts show the
+visible window and gaps between retained backend sequence numbers.
+
+**Review in Tools Runner** loads an available tool and its recorded arguments
+without running it. Inspect the values and current server before pressing Run.
+The action is unavailable for masked arguments. SDK identifiers are local
+correlation IDs, not packet captures.

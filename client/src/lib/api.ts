@@ -31,15 +31,17 @@ export const api = {
     let sawResponse = false;
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const res = await fetch(`${API_BASE}/servers`, { signal: AbortSignal.timeout(2000) });
+        const res = await fetch(`${API_BASE}/servers`, { signal: AbortSignal.timeout(10000) });
         if (!res.ok) {
           // The backend answered (e.g. a 500 during startup), so it exists;
           // this must never fall back to the in-browser mock.
           sawResponse = true;
           continue;
         }
+        sawResponse = true;
+        const data = await res.json();
         isStandaloneWeb = false;
-        return res.json();
+        return data;
       } catch {
         // Network-level failure: retry once before switching to In-Browser
         // Web Mode.

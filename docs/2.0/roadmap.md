@@ -143,3 +143,18 @@ Server tests, 15 client tests, both type checks and the production build passed.
 All 21 production browser tests passed in 5.1 minutes. Coverage includes
 keyboard dialogs and discovery recovery in each browser. Full keyboard-only
 collection authoring and assistive technology review remain unverified.
+
+## Phase 04
+
+Studio assigns increasing sequence numbers at log ingestion. Gaps count
+missing entries between retained frames, not confirmed network packet loss.
+The inspector distinguishes synthetic SDK and mock IDs from stdio IDs and
+refuses ambiguous pairs. Filter by active server before presenting traffic.
+Older untagged frames remain visible but cannot populate an execution draft.
+Review uses the existing Tools Runner confirmation step. No background replay.
+
+The initial browser run passed 20/21. Firefox reported a timeout reading
+the server list. Await JSON inside the retry block and give each probe ten
+seconds. A regression test covers a response interrupted after headers.
+The server chain passed. After the client fix 18 client tests, both type
+checks, production build and 21/21 E2E tests passed (4.9 minutes).
