@@ -1,8 +1,44 @@
 import { ToolItem, ChatConfig, ChatMessage, ChatToolCall } from '../types';
 import { api } from './api';
 
+interface RunOptions {
+  signal?: AbortSignal;
+  approve?: (name: string, args: Record<string, unknown>) => Promise<boolean>;
+  serverId?: string;
+}
+
 export class ChatSandboxService {
+  private calls = 0;
+
+  private constructor(private tools: ToolItem[], private options: RunOptions) {}
+
+  private async invoke(name: string, args: Record<string, unknown>) {
+    const { signal, approve, serverId } = this.options;
+    signal?.throwIfAborted();
+    if (!this.tools.some(tool => tool.name === name)) throw new Error('Unknown tool');
+    if (++this.calls > 4) throw new Error('Tool limit reached');
+    if (approve && !(await approve(name, args))) throw new Error('Tool call declined');
+    signal?.throwIfAborted();
+    const result = await (signal || serverId
+      ? api.callTool(name, args, { signal, serverId })
+      : api.callTool(name, args));
+    signal?.throwIfAborted();
+    return result;
+  }
+
   static async sendUserMessage(
+    userText: string,
+    history: ChatMessage[],
+    tools: ToolItem[],
+    config: ChatConfig,
+    onProgress: (partialAssistantMsg: ChatMessage) => void,
+    options: RunOptions = {}
+  ): Promise<ChatMessage> {
+    options.signal?.throwIfAborted();
+    return new ChatSandboxService(tools, options).run(userText, history, tools, config, onProgress);
+  }
+
+  private async run(
     userText: string,
     history: ChatMessage[],
     tools: ToolItem[],
@@ -26,7 +62,7 @@ export class ChatSandboxService {
       return this.handleGeminiChat(userText, history, tools, config, assistantMsg, onProgress);
     }
 
-    if (config.provider === 'ollama' || config.provider === 'openai') {
+    if (config.provider === 'nvidia' || config.provider === 'ollama' || config.provider === 'openai') {
       return this.handleOpenAIChat(userText, history, tools, config, assistantMsg, onProgress);
     }
 
@@ -40,7 +76,7 @@ export class ChatSandboxService {
    * tool category to a regex tested against the lowercased user message;
    * the first matching category with an available tool wins.
    */
-  private static readonly MOCK_INTENT_PATTERNS: { category: 'math' | 'system' | 'users'; pattern: RegExp }[] = [
+  private readonly MOCK_INTENT_PATTERNS: { category: 'math' | 'system' | 'users'; pattern: RegExp }[] = [
     {
       category: 'math',
       // calc/math words, arithmetic operators, and common operation names.
@@ -58,7 +94,7 @@ export class ChatSandboxService {
     }
   ];
 
-  private static async handleMockChat(
+  private async handleMockChat(
     userText: string,
     tools: ToolItem[],
     assistantMsg: ChatMessage,
@@ -106,7 +142,7 @@ export class ChatSandboxService {
     return assistantMsg;
   }
 
-  private static async handleMathRequest(
+  private async handleMathRequest(
     lower: string,
     userText: string,
     tool: ToolItem,
@@ -148,7 +184,7 @@ export class ChatSandboxService {
   }
 
   // --- Helper: Execute Tool and synthesize response ---
-  private static async executeAndSynthesize(
+  private async executeAndSynthesize(
     assistantMsg: ChatMessage,
     toolName: string,
     args: Record<string, any>,
@@ -169,7 +205,7 @@ export class ChatSandboxService {
 
     const start = Date.now();
     try {
-      const result = await api.callTool(toolName, args);
+      const result = await this.invoke(toolName, args);
       const latencyMs = result.latencyMs !== undefined ? result.latencyMs : Date.now() - start;
 
       toolCall.status = 'success';
@@ -198,7 +234,7 @@ export class ChatSandboxService {
   }
 
   // --- Provider: Google Gemini with Function Calling ---
-  private static async handleGeminiChat(
+  private async handleGeminiChat(
     userText: string,
     history: ChatMessage[],
     tools: ToolItem[],
@@ -277,6 +313,7 @@ export class ChatSandboxService {
       stream: true
     });
 
+    if (streamRes.status === 401 || streamRes.status === 403) throw new Error('Provider rejected authorization.');
     if (streamRes.ok && streamRes.body) {
       const streamed = await this.consumeGeminiStream(streamRes, assistantMsg, onProgress);
       if (streamed !== null) {
@@ -319,7 +356,7 @@ export class ChatSandboxService {
       // Execute via MCP
       const start = Date.now();
       try {
-        const toolResult = await api.callTool(toolName, args);
+        const toolResult = await this.invoke(toolName, args);
         toolCall.status = 'success';
         toolCall.result = toolResult;
         toolCall.latencyMs = toolResult.latencyMs || Date.now() - start;
@@ -369,7 +406,7 @@ export class ChatSandboxService {
   }
 
   // --- Provider: OpenAI / Ollama compatible endpoint ---
-  private static async handleOpenAIChat(
+  private async handleOpenAIChat(
     userText: string,
     history: ChatMessage[],
     tools: ToolItem[],
@@ -378,7 +415,10 @@ export class ChatSandboxService {
     onProgress: (msg: ChatMessage) => void
   ): Promise<ChatMessage> {
     const isOllama = config.provider === 'ollama';
-    const baseUrl = config.endpoint || (isOllama ? 'http://localhost:11434/v1' : undefined);
+    const nvidia = config.provider === 'nvidia';
+    if (nvidia && !config.apiKey?.trim()) throw new Error('Enter your NVIDIA API key in chat settings.');
+    const baseUrl = nvidia ? 'https://integrate.api.nvidia.com/v1'
+      : isOllama ? config.endpoint || 'http://localhost:11434/v1' : undefined;
     const model = config.model || (isOllama ? 'llama3.1' : 'gpt-4o-mini');
 
     const formattedTools = tools.map((t) => ({
@@ -399,7 +439,7 @@ export class ChatSandboxService {
     });
     messages.push({ role: 'user', content: userText });
 
-    assistantMsg.content = `Connecting to ${isOllama ? 'Ollama' : 'OpenAI'} (${model})...`;
+    assistantMsg.content = `Connecting to ${nvidia ? 'NVIDIA' : isOllama ? 'Ollama' : 'OpenAI'} (${model})...`;
     onProgress({ ...assistantMsg });
 
     // Key travels in the request body to our server-side proxy, never in a URL.
@@ -418,12 +458,18 @@ export class ChatSandboxService {
       }
     };
 
-    const streamRes = await this.postToChatProxy('/api/chat/openai', streamBody);
-    if (streamRes.ok && streamRes.body) {
-      const streamed = await this.consumeOpenAiStream(streamRes, assistantMsg, onProgress);
-      if (streamed !== null) {
-        return streamed;
+    // When tools are advertised, preserve the provider's original call IDs.
+    // A second generation could produce a different action.
+    if (!formattedTools.length) {
+      const streamRes = await this.postToChatProxy('/api/chat/openai', streamBody);
+      if (streamRes.status === 401 || streamRes.status === 403) throw new Error('Provider rejected authorization.');
+      if (streamRes.ok && streamRes.body) {
+        const streamed = await this.consumeOpenAiStream(streamRes, assistantMsg, onProgress);
+        if (streamed !== null) {
+          return streamed;
+        }
       }
+
     }
 
     // Fallback: non-streaming request (streaming unsupported upstream, tool
@@ -463,7 +509,7 @@ export class ChatSandboxService {
    * deltas present, or an empty stream) so the caller can fall back to the
    * non-streaming request.
    */
-  private static async consumeOpenAiStream(
+  private async consumeOpenAiStream(
     res: Response,
     assistantMsg: ChatMessage,
     onProgress: (msg: ChatMessage) => void
@@ -533,7 +579,7 @@ export class ChatSandboxService {
    * is not SSE, when a function call is detected (the classic tool-call path
    * owns those), or when no text was produced.
    */
-  private static async consumeGeminiStream(
+  private async consumeGeminiStream(
     res: Response,
     assistantMsg: ChatMessage,
     onProgress: (msg: ChatMessage) => void
@@ -620,7 +666,7 @@ export class ChatSandboxService {
     return assistantMsg;
   }
 
-  private static async handleOpenAiToolCalls(
+  private async handleOpenAiToolCalls(
     message: any,
     messages: any[],
     model: string,
@@ -630,6 +676,7 @@ export class ChatSandboxService {
     baseUrl?: string
   ): Promise<ChatMessage> {
     const rawCalls: any[] = Array.isArray(message.tool_calls) ? message.tool_calls : [];
+    if (rawCalls.length > 4) throw new Error('Too many tool calls. Limit is four per turn.');
     // Normalize ids up front so the role:'tool' replies reference the exact
     // tool_call ids present in the assistant message pushed to history.
     rawCalls.forEach((tc, i) => {
@@ -641,8 +688,9 @@ export class ChatSandboxService {
       try {
         args = JSON.parse(tc.function?.arguments ?? '{}');
       } catch {
-        args = {};
+        throw new Error('Invalid tool arguments');
       }
+      if (!args || Array.isArray(args) || typeof args !== 'object') throw new Error('Invalid tool arguments');
       return {
         id: tc.id,
         name: tc.function?.name || '',
@@ -663,7 +711,7 @@ export class ChatSandboxService {
     try {
       const outputs: string[] = [];
       for (const toolCall of toolCalls) {
-        const toolResult = await api.callTool(toolCall.name, toolCall.args);
+        const toolResult = await this.invoke(toolCall.name, toolCall.args);
         toolCall.status = 'success';
         toolCall.result = toolResult;
         outputs.push(
@@ -710,15 +758,17 @@ export class ChatSandboxService {
   }
 
   // --- Helper: talk to the server-side chat proxy (keys stay in the body) ---
-  private static async postToChatProxy(path: string, body: Record<string, unknown>): Promise<Response> {
+  private async postToChatProxy(path: string, body: Record<string, unknown>): Promise<Response> {
+    this.options.signal?.throwIfAborted();
     return fetch(path, {
+      signal: this.options.signal,
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
     });
   }
 
-  private static async extractProxyError(res: Response, fallback: string): Promise<Error> {
+  private async extractProxyError(res: Response, fallback: string): Promise<Error> {
     const err = await res.json().catch(() => ({}));
     const message = typeof err.error === 'string' ? err.error : err.error?.message;
     return new Error(message || fallback);

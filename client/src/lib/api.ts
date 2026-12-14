@@ -154,12 +154,13 @@ export const api = {
     return data.tools || [];
   },
 
-  async callTool(name: string, args: Record<string, any>): Promise<any> {
+  async callTool(name: string, args: Record<string, any>, options?: { signal?: AbortSignal; serverId?: string }): Promise<any> {
     if (isStandaloneWeb) return browserAdapter.callTool(name, args);
     const res = await fetch(`${API_BASE}/servers/active/tools/call`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, arguments: args })
+      signal: options?.signal,
+      body: JSON.stringify({ name, arguments: args, serverId: options?.serverId })
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({ error: 'Tool execution failed' }));

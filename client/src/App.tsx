@@ -396,7 +396,7 @@ export const App: React.FC = () => {
         {/* Viewport Content */}
         <main className="flex-1 flex overflow-hidden">
           {activeTab === 'chat' && (
-            <ChatSandboxView tools={tools} />
+            <ChatSandboxView tools={tools} serverId={activeState?.config.id} serverName={activeState?.config.name} />
           )}
 
           {activeTab === 'tools' && (

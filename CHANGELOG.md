@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### AI Playground
+- Add NVIDIA through the OpenAI-compatible proxy and keep provider keys out of new browser settings writes.
+- Review each tool call, reject oversized batches and cancel active chat requests.
+- Submit each user turn once and verify the selected server before dispatch.
+
 ### Protocol Inspector
 - Correlate requests and responses by server, source, method and RPC ID.
 - Freeze the visible stream on pause and show gaps in retained frame sequences.

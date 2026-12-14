@@ -298,3 +298,50 @@ describe('ChatSandboxService.sendUserMessage (openai provider)', () => {
     expect(msg.content).toBe('Fallback answer');
   });
 });
+
+describe('NVIDIA tool review', () => {
+  const config: ChatConfig = { provider: 'nvidia', model: 'test-model', apiKey: 'test-only' };
+  const call = { id: 'call1', type: 'function',
+    function: { name: 'math_calculator', arguments: '{"a":7,"b":8,"operation":"multiply"}' } };
+  const response = (message: unknown) => ({ ok: true, json: async () => ({ choices: [{ message }] }) });
+
+  beforeEach(() => { mockedCallTool.mockReset(); });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('sends the approved result once and preserves the call ID', async () => {
+    const fetcher = vi.fn().mockResolvedValueOnce(response({ role: 'assistant', tool_calls: [call] }))
+      .mockResolvedValueOnce(response({ content: '56' }));
+    vi.stubGlobal('fetch', fetcher);
+    mockedCallTool.mockResolvedValue({ content: [{ text: '56' }] });
+    const approve = vi.fn().mockResolvedValue(true);
+    const result = await ChatSandboxService.sendUserMessage('multiply', [], [mathTool], config, vi.fn(), { approve });
+    expect(approve).toHaveBeenCalledTimes(1);
+    expect(mockedCallTool).toHaveBeenCalledTimes(1);
+    expect(result.content).toBe('56');
+    const body = JSON.parse(fetcher.mock.calls[1][1].body);
+    expect(body.baseUrl).toBe('https://integrate.api.nvidia.com/v1');
+    expect(body.payload.messages.at(-1)).toEqual({ role: 'tool', tool_call_id: 'call1', content: '56' });
+  });
+
+  it('declines without running the tool or submitting results', async () => {
+    const fetcher = vi.fn().mockResolvedValue(response({ tool_calls: [call] }));
+    vi.stubGlobal('fetch', fetcher);
+    await ChatSandboxService.sendUserMessage('multiply', [], [mathTool], config, vi.fn(), { approve: async () => false });
+    expect(mockedCallTool).not.toHaveBeenCalled();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects oversized batches before the first call', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ tool_calls: Array(5).fill(call) })));
+    await expect(ChatSandboxService.sendUserMessage('multiply', [], [mathTool], config, vi.fn())).rejects.toThrow(/Limit/);
+    expect(mockedCallTool).not.toHaveBeenCalled();
+  });
+
+  it('does not submit an aborted turn', async () => {
+    const fetcher = vi.fn();
+    vi.stubGlobal('fetch', fetcher);
+    await expect(ChatSandboxService.sendUserMessage('hi', [], [], config, vi.fn(),
+      { signal: AbortSignal.abort() })).rejects.toMatchObject({ name: 'AbortError' });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+});

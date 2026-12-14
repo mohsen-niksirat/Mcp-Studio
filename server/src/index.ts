@@ -274,6 +274,9 @@ app.get('/api/servers/active/tools', async (req, res) => {
 
 app.post('/api/servers/active/tools/call', async (req, res) => {
   try {
+    if (req.body?.serverId !== undefined && req.body.serverId !== clientManager.getActiveState()?.config.id) {
+      return res.status(409).json({ error: 'Active server changed. Request a new tool call.' });
+    }
     const { name, arguments: args } = req.body;
     if (!name) {
       return res.status(400).json({ error: 'Tool name is required' });

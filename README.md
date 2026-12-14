@@ -361,3 +361,21 @@ visible window and gaps between retained backend sequence numbers.
 without running it. Inspect the values and current server before pressing Run.
 The action is unavailable for masked arguments. SDK identifiers are local
 correlation IDs, not packet captures.
+
+## AI tool approval and NVIDIA
+
+Open **AI Chat Sandbox → AI Settings → NVIDIA API**. Choose a model available
+to your account and enter the API key in the password field. Provider keys
+stay in component memory while the chat is mounted. Opening settings on the
+new version clears previously persisted key fields on the next settings save.
+Chat history remains in local storage. Before switching to an external
+provider, clear any history you do not want sent. A turn shares conversation
+text and the current tool definitions with the selected provider.
+
+NVIDIA requests use the Studio backend and
+`https://integrate.api.nvidia.com/v1`. Each tool approval covers one call
+and permits sharing its result with the provider. Review the arguments and
+server name. Decline stops the batch. A turn accepts at most four tool calls
+in one batch. With tools enabled the OpenAI-compatible adapter requests a
+single non-streaming plan to retain original call IDs. **Stop response**
+cancels browser requests. It cannot undo already executed actions.

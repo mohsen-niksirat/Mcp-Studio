@@ -158,3 +158,23 @@ the server list. Await JSON inside the retry block and give each probe ten
 seconds. A regression test covers a response interrupted after headers.
 The server chain passed. After the client fix 18 client tests, both type
 checks, production build and 21/21 E2E tests passed (4.9 minutes).
+
+## Phase 05 — pending external verification
+
+Added an NVIDIA preset for the endpoint provided by the user. The public
+model list was available. A single unauthenticated arithmetic request returned
+HTTP 401. No real credential was supplied. Local tests use controlled provider
+responses and a browser flow against the built-in calculator. These do not
+establish that the selected account/model supports tool calls.
+
+Chat approval is per invocation, with a four-call ceiling. The backend checks
+the expected server ID before dispatch. A provider response requesting more
+calls than allowed fails before execution. Stop aborts browser requests and
+prevents subsequent dispatch. Remote cancellation after execution has started
+is not guaranteed. Changing provider clears the key, but history is shared
+within the chat workspace. Provider-specific history isolation remains open.
+
+Local verification passed the server suite, 22 client tests, both type
+checks, production build and all 24 browser tests in 2.6 minutes. The new
+browser case reviews a calculator call and checks NVIDIA preset selection.
+Authenticated provider verification remains pending.

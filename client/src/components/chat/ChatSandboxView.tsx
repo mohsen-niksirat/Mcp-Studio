@@ -1,3 +1,4 @@
+import { StudioDialog } from '../ui/StudioDialog';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   AlertCircle,
@@ -24,6 +25,8 @@ import { cn } from '../../lib/cn';
 
 interface ChatSandboxViewProps {
   tools: ToolItem[];
+  serverId?: string;
+  serverName?: string;
 }
 
 const DEFAULT_CHAT_CONFIG: ChatConfig = {
@@ -63,7 +66,13 @@ const normalizeImportedMessages = (raw: any): ChatMessage[] => {
     });
 };
 
-export const ChatSandboxView: React.FC<ChatSandboxViewProps> = ({ tools }) => {
+export const ChatSandboxView: React.FC<ChatSandboxViewProps> = ({ tools, serverId, serverName }) => {
+  const run = useRef<AbortController | null>(null);
+  const [review, setReview] = useState<{
+    name: string; args: Record<string, unknown>; resolve: (ok: boolean) => void
+  }>();
+  useEffect(() => () => run.current?.abort(), [serverId]);
+
   const [messages, setMessages] = useState<ChatMessage[]>(() => {
     try {
       const saved = localStorage.getItem('mcp_studio_chat_history');
@@ -84,7 +93,7 @@ export const ChatSandboxView: React.FC<ChatSandboxViewProps> = ({ tools }) => {
       const saved = localStorage.getItem('mcp_studio_chat_config');
       const parsed = saved ? JSON.parse(saved) : null;
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        return { ...DEFAULT_CHAT_CONFIG, ...parsed };
+        return { ...DEFAULT_CHAT_CONFIG, ...parsed, apiKey: '' };
       }
     } catch {
       // Corrupted config: fall through to the defaults below.
@@ -97,7 +106,7 @@ export const ChatSandboxView: React.FC<ChatSandboxViewProps> = ({ tools }) => {
   const latestMessagesRef = useRef(messages);
 
   useEffect(() => {
-    localStorage.setItem('mcp_studio_chat_config', JSON.stringify(config));
+    localStorage.setItem('mcp_studio_chat_config', JSON.stringify({ ...config, apiKey: undefined }));
   }, [config]);
 
   useEffect(() => {
@@ -138,15 +147,18 @@ export const ChatSandboxView: React.FC<ChatSandboxViewProps> = ({ tools }) => {
 
     const newHistory = [...messages, userMsg];
     setMessages(newHistory);
+    const controller = new AbortController();
+    run.current = controller;
     setIsLoading(true);
 
     try {
       await ChatSandboxService.sendUserMessage(
         text,
-        newHistory,
+        messages,
         tools,
         config,
         (partialAssistantMsg) => {
+          if (controller.signal.aborted) return;
           setMessages((prev) => {
             const last = prev[prev.length - 1];
             if (last && last.role === 'assistant' && last.id === partialAssistantMsg.id) {
@@ -154,19 +166,35 @@ export const ChatSandboxView: React.FC<ChatSandboxViewProps> = ({ tools }) => {
             }
             return [...prev, partialAssistantMsg];
           });
+        },
+        {
+          signal: controller.signal,
+          serverId,
+          approve: (name, args) => new Promise<boolean>(resolve => {
+            const cancel = () => resolve(false);
+            controller.signal.addEventListener('abort', cancel, { once: true });
+            setReview({ name, args, resolve: ok => {
+              controller.signal.removeEventListener('abort', cancel);
+              setReview(undefined);
+              resolve(ok);
+            } });
+          })
         }
       );
+      controller.signal.throwIfAborted();
     } catch (err: any) {
       setMessages((prev) => [
         ...prev,
         {
           id: `err-${Date.now()}`,
           role: 'assistant',
-          content: `⚠️ Error: ${err.message || 'Failed to process request.'}`,
+          content: controller.signal.aborted ? 'Stopped. Previously started tools may still finish.' : `⚠️ Error: ${err.message || 'Failed to process request.'}`,
           timestamp: Date.now()
         }
       ]);
     } finally {
+      setReview(undefined);
+      run.current = null;
       setIsLoading(false);
     }
   };
@@ -223,6 +251,7 @@ export const ChatSandboxView: React.FC<ChatSandboxViewProps> = ({ tools }) => {
       ? `Gemini (${config.model})`
       : config.provider === 'ollama'
       ? `Ollama (${config.model})`
+      : config.provider === 'nvidia' ? `NVIDIA (${config.model})`
       : `OpenAI (${config.model})`;
 
   const suggestions = [
@@ -248,7 +277,7 @@ export const ChatSandboxView: React.FC<ChatSandboxViewProps> = ({ tools }) => {
               <Badge tone="brand">{providerLabel}</Badge>
             </div>
             <p className="text-[11px] text-slate-400">
-              Natural-language agent testing with automatic MCP tool invocation
+              Review each tool call before execution
             </p>
           </div>
         </div>
@@ -302,13 +331,18 @@ export const ChatSandboxView: React.FC<ChatSandboxViewProps> = ({ tools }) => {
                 AI Provider
               </label>
               <select
+                aria-label="AI Provider" disabled={isLoading}
                 value={config.provider}
                 onChange={(e) =>
                   setConfig({
                     ...config,
                     provider: e.target.value as AIProvider,
+                    apiKey: '',
+                    endpoint: e.target.value === 'ollama' ? 'http://localhost:11434/v1' : undefined,
                     model:
-                      e.target.value === 'gemini'
+                      e.target.value === 'nvidia'
+                        ? 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning'
+                        : e.target.value === 'gemini'
                         ? 'gemini-2.0-flash'
                         : e.target.value === 'ollama'
                         ? 'llama3.1'
@@ -320,6 +354,7 @@ export const ChatSandboxView: React.FC<ChatSandboxViewProps> = ({ tools }) => {
                 <option value="mock">Built-in Simulator (no key)</option>
                 <option value="gemini">Google Gemini</option>
                 <option value="ollama">Ollama / Local LLM</option>
+                <option value="nvidia">NVIDIA API</option>
                 <option value="openai">OpenAI / Compatible</option>
               </select>
             </div>
@@ -330,7 +365,7 @@ export const ChatSandboxView: React.FC<ChatSandboxViewProps> = ({ tools }) => {
               </label>
               <input
                 type="text"
-                value={config.model}
+                aria-label="Model Identifier" value={config.model}
                 onChange={(e) => setConfig({ ...config, model: e.target.value })}
                 placeholder={config.provider === 'gemini' ? 'gemini-2.0-flash' : 'llama3.1'}
                 className="w-full bg-surface-900 border border-surface-800 rounded-md px-3 py-2 text-slate-200 font-mono focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500/60"
@@ -341,10 +376,10 @@ export const ChatSandboxView: React.FC<ChatSandboxViewProps> = ({ tools }) => {
               <div>
                 <label className="flex items-center gap-1 text-slate-300 font-medium mb-1.5">
                   <Key className="h-3 w-3 text-brand-400" />
-                  <span>API Key (stored locally)</span>
+                  <span>API Key (memory only)</span>
                 </label>
                 <input
-                  type="password"
+                  type="password" aria-label="API Key" autoComplete="off"
                   value={config.apiKey || ''}
                   onChange={(e) => setConfig({ ...config, apiKey: e.target.value })}
                   placeholder="AIzaSy... or sk-..."
@@ -525,6 +560,22 @@ export const ChatSandboxView: React.FC<ChatSandboxViewProps> = ({ tools }) => {
         <div ref={messagesEndRef} />
       </div>
 
+      {review && (
+        <StudioDialog label="Review tool call" onClose={() => review.resolve(false)}>
+          <div className="p-5 rounded-xl border space-y-4 overflow-auto">
+            <h2 className="text-sm font-semibold">Run {review.name} on {serverName || 'the active server'}?</h2>
+            <p className="text-xs text-slate-300">
+              This can change server data. The result is shared with {providerLabel}.
+            </p>
+            <pre className="overflow-auto max-h-60 text-xs p-3 bg-surface-900 rounded-lg">{JSON.stringify(review.args, null, 2)}</pre>
+            <div className="flex gap-2 justify-end">
+              <Button data-initial-focus onClick={() => review.resolve(false)}>Decline</Button>
+              <Button variant="primary" onClick={() => review.resolve(true)}>Allow once</Button>
+            </div>
+          </div>
+        </StudioDialog>
+      )}
+      {isLoading && <Button size="sm" className="self-end mr-4" onClick={() => run.current?.abort()}>Stop response</Button>}
       {/* Input */}
       <div className="p-4 border-t border-surface-800 bg-surface-900/40 space-y-2">
         <div className="relative">

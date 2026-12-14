@@ -147,7 +147,7 @@ export interface ChatMessage {
   timestamp: number;
 }
 
-export type AIProvider = 'mock' | 'gemini' | 'ollama' | 'openai';
+export type AIProvider = 'mock' | 'gemini' | 'ollama' | 'openai' | 'nvidia';
 
 export interface ChatConfig {
   provider: AIProvider;
