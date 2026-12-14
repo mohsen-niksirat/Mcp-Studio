@@ -1,3 +1,4 @@
+import { StudioDialog } from '../ui/StudioDialog';
 import React, { useState, useEffect } from 'react';
 import {
   Activity,
@@ -40,23 +41,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const [selectedIndex, setSelectedIndex] = useState(0);
 
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        if (isOpen) onClose();
-        else {
-          setQuery('');
-          setSelectedIndex(0);
-        }
-      }
-      if (e.key === 'Escape' && isOpen) {
-        onClose();
-      }
-    };
+    if (isOpen) {
+      setQuery('');
+      setSelectedIndex(0);
+    }
+  }, [isOpen]);
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  useEffect(() => {
+    if (isOpen) document.getElementById('command-' + selectedIndex)?.scrollIntoView({ block: 'nearest' });
+  }, [isOpen, selectedIndex, query]);
 
   if (!isOpen) return null;
 
@@ -101,6 +94,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   };
 
   const handleInputKeyDown = (e: React.KeyboardEvent) => {
+    if (!filtered.length) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       setSelectedIndex((prev) => (prev + 1) % filtered.length);
@@ -114,14 +108,19 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-24 p-4 bg-black/75 backdrop-blur-sm">
+    <StudioDialog onClose={onClose} label="Command palette">
       <div className="bg-surface-950 border border-surface-800 rounded-xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col">
         {/* Search */}
         <div className="p-4 border-b border-surface-800 flex items-center gap-3">
           <Search className="h-4 w-4 text-brand-400 shrink-0" />
           <input
             type="text"
-            autoFocus
+            role="combobox"
+            aria-expanded="true"
+            aria-autocomplete="list"
+            aria-controls="studio-commands"
+            aria-activedescendant={filtered[selectedIndex] ? 'command-' + selectedIndex : undefined}
+            data-initial-focus aria-label="Search commands"
             placeholder="Type a command, search tools, or jump to workspace..."
             value={query}
             onChange={(e) => {
@@ -137,7 +136,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         </div>
 
         {/* Results */}
-        <div className="max-h-80 overflow-y-auto p-2 space-y-0.5">
+        <div role="listbox" id="studio-commands" aria-label="Commands" className="max-h-80 overflow-y-auto p-2 space-y-0.5">
           {filtered.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-400 font-mono">
               No matching commands or tools found.
@@ -150,11 +149,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               return (
                 <button
                   key={item.id}
+                  role="option"
+                  tabIndex={-1}
+                  id={'command-' + idx}
+                  aria-selected={isSelected}
                   onClick={() => handleSelect(idx)}
                   className={cn(
                     'w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-left text-xs transition-colors',
                     isSelected
-                      ? 'bg-brand-600 text-white'
+                      ? 'bg-brand-400 text-surface-950'
                       : 'text-slate-300 hover:bg-surface-800/60'
                   )}
                 >
@@ -162,7 +165,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     <Icon
                       className={cn(
                         'h-4 w-4 shrink-0',
-                        isSelected ? 'text-white' : 'text-slate-400'
+                        isSelected ? 'text-surface-950' : 'text-slate-400'
                       )}
                     />
                     <span className="font-medium truncate">{item.label}</span>
@@ -189,6 +192,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           <span>MCP-Studio Quick Actions</span>
         </div>
       </div>
-    </div>
+    </StudioDialog>
   );
 };

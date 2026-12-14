@@ -120,3 +120,16 @@ icon decoration on static text, and one-off icon styles.
 - Icon-only buttons carry `aria-label` (title is a tooltip, not a name).
 - `prefers-reduced-motion: reduce` disables non-essential motion globally.
 - Coarse pointers (touch) get ≥44px hit targets via a global media rule.
+
+## Keyboard and discovery states
+
+StudioDialog uses the browser modal layer for focus containment and Escape.
+Use titleId with a visible heading or label for a compact palette. Mark the
+first editable control with data-initial-focus. Closing restores the previous
+control when it is still mounted. The palette keeps focus in search and
+exposes the highlighted option through aria-activedescendant.
+
+The Tailwind surface and brand primitives feed semantic CSS properties for
+overlay, border, focus and warning text. Dialog and notice tokens consume
+these properties in client/src/index.css. Use the warning notice for partial
+discovery failures. Keep successful catalogs visible and provide a retry.

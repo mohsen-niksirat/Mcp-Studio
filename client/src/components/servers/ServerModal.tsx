@@ -1,3 +1,4 @@
+import { StudioDialog } from '../ui/StudioDialog';
 import React, { useState, useEffect } from 'react';
 import { Download, Globe, Plus, Server, Terminal, X } from 'lucide-react';
 import { ServerConfig, TransportType } from '../../types';
@@ -220,12 +221,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="server-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
-    >
+    <StudioDialog onClose={onClose} titleId="server-modal-title">
       <div className="bg-surface-950 border border-surface-800 rounded-xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="px-5 py-4 border-b border-surface-800 flex items-center justify-between">
@@ -274,7 +270,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
         {/* Content */}
         <div className="p-5 overflow-y-auto flex-1">
           {error && (
-            <div className="mb-4 p-3 bg-rose-950/20 border border-rose-500/25 rounded-lg text-rose-300 text-xs">
+            <div role="alert" className="mb-4 p-3 bg-rose-950/20 border border-rose-500/25 rounded-lg text-rose-300 text-xs">
               {error}
             </div>
           )}
@@ -286,7 +282,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                   Server Name
                 </label>
                 <input
-                  id="server-name"
+                  data-initial-focus id="server-name"
                   type="text"
                   placeholder="e.g. Local Filesystem MCP"
                   value={name}
@@ -494,6 +490,6 @@ export const ServerModal: React.FC<ServerModalProps> = ({
           )}
         </div>
       </div>
-    </div>
+    </StudioDialog>
   );
 };

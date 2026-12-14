@@ -1,3 +1,4 @@
+import { StudioDialog } from '../ui/StudioDialog';
 import React, { useState } from 'react';
 import { Check, Code2, Copy, X } from 'lucide-react';
 import { ServerState, ToolItem } from '../../types';
@@ -241,12 +242,7 @@ func main() {
   ];
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="snippet-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
-    >
+    <StudioDialog onClose={onClose} titleId="snippet-modal-title">
       <div className="bg-surface-950 border border-surface-800 rounded-xl w-full max-w-2xl shadow-2xl flex flex-col overflow-hidden">
         {/* Header */}
         <div className="px-5 py-4 border-b border-surface-800 flex items-center justify-between">
@@ -320,6 +316,6 @@ func main() {
           </pre>
         </div>
       </div>
-    </div>
+    </StudioDialog>
   );
 };

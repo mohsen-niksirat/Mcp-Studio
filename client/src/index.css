@@ -94,3 +94,47 @@
     @apply text-[11px] font-semibold tracking-wide uppercase text-slate-400;
   }
 }
+
+@layer base {
+  :root {
+    --studio-ink: theme('colors.surface.950');
+    --studio-line: theme('colors.surface.700');
+    --studio-signal: theme('colors.brand.400');
+    --studio-warning: theme('colors.amber.200');
+    --surface-overlay: var(--studio-ink);
+    --border-default: var(--studio-line);
+    --focus-visible: var(--studio-signal);
+    --text-warning: var(--studio-warning);
+    --dialog-surface: var(--surface-overlay);
+    --dialog-stroke: var(--border-default);
+    --notice-fg: var(--text-warning);
+  }
+}
+
+.studio-dialog {
+  margin: auto;
+  padding: 0;
+  width: min(42rem, 100% - 2rem);
+  max-height: 92dvh;
+  background: transparent;
+  color: inherit;
+  border: 0;
+}
+.studio-dialog:has(> .max-w-xl) { width: min(36rem, 100% - 2rem); }
+.studio-dialog > div {
+  background-color: var(--dialog-surface);
+  border-color: var(--dialog-stroke);
+  max-height: 90dvh;
+}
+.studio-dialog::backdrop {
+  background: rgb(0 0 0 / 70%);
+  backdrop-filter: blur(4px);
+}
+.studio-dialog :focus-visible {
+  outline: 2px solid var(--focus-visible);
+  outline-offset: 1px;
+}
+.studio-notice {
+  @apply flex flex-wrap items-center gap-3 px-4 py-2 text-xs bg-amber-950/40 border-b border-amber-400/25;
+  color: var(--notice-fg);
+}

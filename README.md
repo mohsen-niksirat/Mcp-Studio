@@ -342,3 +342,10 @@ Distributed under the MIT License. See `LICENSE` for more information.
 See [2.0 engineering notes](docs/2.0/roadmap.md). Stop local services on 4999 and 5173 before running Playwright. Each run starts its own backend with a temporary home directory.
 
 For production E2E, run pnpm build first, then set MCP_E2E_PRODUCTION=1 for pnpm --dir e2e test. This uses the compiled Express server on port 4999 without Vite.
+
+## Keyboard navigation
+
+Use Ctrl+K (Cmd+K on macOS) to search workspaces and tools. Arrow keys change
+the highlighted command, Enter selects it and Escape returns focus to the
+previous control. If a catalog fails to load, use **Retry discovery** to
+refresh the lists without reconnecting.

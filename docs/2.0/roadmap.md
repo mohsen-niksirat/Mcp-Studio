@@ -132,3 +132,14 @@ Verification passed on 2026-12-14. Server tests include the loopback OAuth
 exchange and privacy checks. Client tests passed 15/15. Both type checks
 and the production build passed. Production E2E passed 15/15 in six minutes,
 including the new remote selection and OAuth controls in three browsers.
+
+## Phase 03
+
+Adopt native modal containment, focus restoration, accessible command selection
+and semantic theme tokens in the workspace. Use a request generation to ignore
+late discovery results. Failed catalogs are named without showing raw server
+errors. Successful siblings remain usable. No new runtime dependency.
+Server tests, 15 client tests, both type checks and the production build passed.
+All 21 production browser tests passed in 5.1 minutes. Coverage includes
+keyboard dialogs and discovery recovery in each browser. Full keyboard-only
+collection authoring and assistive technology review remain unverified.

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Workspace
+- Share modal focus handling across server management, code snippets and command search.
+- Announce the active command and scroll it into view during keyboard navigation.
+- Show failed catalog names, retain successful lists and offer a discovery retry.
+
 ### Authorization and privacy
 - Add Streamable HTTP selection and opt-in browser authorization with PKCE.
 - Keep OAuth credentials in memory and support cancelling and forgetting local authorization.

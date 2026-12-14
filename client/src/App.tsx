@@ -58,33 +58,36 @@ export const App: React.FC = () => {
   const wsReconnectDelayRef = useRef(3000);
   const mountedRef = useRef(true);
   const connectSeqRef = useRef(0);
-  const fetchInFlightRef = useRef(0);
+  const catalogRequest = useRef(0);
+  const [failedLists, setFailedLists] = useState<string[]>([]);
   const fetchEntitiesRef = useRef<() => Promise<void>>(() => Promise.resolve());
   const handleCrashRef = useRef<(serverId: string) => void>(() => {});
 
   const fetchActiveEntities = useCallback(async () => {
-    const seq = connectSeqRef.current;
-    fetchInFlightRef.current += 1;
+    const request = ++catalogRequest.current;
     setIsLoadingEntities(true);
-    try {
-      const [toolList, resData, promptList] = await Promise.all([
-        api.listTools().catch(() => []),
-        api.listResources().catch(() => ({ resources: [], templates: [] })),
-        api.listPrompts().catch(() => [])
-      ]);
-      if (connectSeqRef.current !== seq) return;
-      setTools(toolList);
-      setResources(resData.resources || []);
-      setTemplates(resData.templates || []);
-      setPrompts(promptList);
-    } catch (e) {
-      console.error('Failed to fetch MCP entities:', e);
-    } finally {
-      fetchInFlightRef.current -= 1;
-      if (fetchInFlightRef.current === 0) {
-        setIsLoadingEntities(false);
-      }
-    }
+    const [tools, resources, prompts] = await Promise.allSettled([
+      api.listTools(), api.listResources(), api.listPrompts()
+    ]);
+    if (request !== catalogRequest.current) return;
+    setTools(tools.status === 'fulfilled' ? tools.value : []);
+    setResources(resources.status === 'fulfilled' ? resources.value.resources || [] : []);
+    setTemplates(resources.status === 'fulfilled' ? resources.value.templates || [] : []);
+    setPrompts(prompts.status === 'fulfilled' ? prompts.value : []);
+    setFailedLists(['tools', 'resources', 'prompts'].filter(
+      (_, i) => [tools, resources, prompts][i].status === 'rejected'
+    ));
+    setIsLoadingEntities(false);
+  }, []);
+
+  const clearCatalog = useCallback(() => {
+    catalogRequest.current++;
+    setFailedLists([]);
+    setIsLoadingEntities(false);
+    setTools([]);
+    setResources([]);
+    setTemplates([]);
+    setPrompts([]);
   }, []);
 
   const handleCrash = useCallback((serverId: string) => {
@@ -115,6 +118,7 @@ export const App: React.FC = () => {
     const handleGlobalKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        if (document.querySelector('dialog[open][aria-labelledby]')) return;
         setIsCommandPaletteOpen((prev) => !prev);
       }
     };
@@ -157,7 +161,7 @@ export const App: React.FC = () => {
             setActiveState(data.payload);
             if (data.payload.status === 'connected') {
               fetchEntitiesRef.current();
-            }
+            } else clearCatalog();
           } else if (data.type === 'state:crashed') {
             setActiveState(data.payload);
             handleCrashRef.current(data.payload?.serverId || '');
@@ -218,6 +222,7 @@ export const App: React.FC = () => {
   const handleConnect = async (id: string) => {
     setGrant(null);
     const seq = ++connectSeqRef.current;
+    clearCatalog();
     setIsConnecting(true);
     try {
       const state = await api.connect(id);
@@ -237,6 +242,7 @@ export const App: React.FC = () => {
 
   const handleDisconnect = async () => {
     try {
+      clearCatalog();
       await api.disconnect();
       setActiveState((prev) => (prev ? { ...prev, status: 'disconnected' } : null));
       setTools([]);
@@ -289,6 +295,15 @@ export const App: React.FC = () => {
         onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
         isConnecting={isConnecting}
       />
+
+      {failedLists.length > 0 && (
+        <div className="studio-notice">
+          <AlertTriangle aria-hidden="true" className="h-4 w-4" />
+          <span role="alert">Could not load {failedLists.join(', ')}.</span>
+          <Button size="sm" className="ml-auto" disabled={isLoadingEntities}
+            onClick={fetchActiveEntities}>{isLoadingEntities ? 'Refreshing…' : 'Retry discovery'}</Button>
+        </div>
+      )}
 
       {/* Backend unreachable: visible app-level error state (R-27) */}
       {backendError && (
