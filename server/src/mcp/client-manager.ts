@@ -1,3 +1,5 @@
+import { BrowserGrant, secureEndpoint } from './oauth.js';
+import { publicConfig, publicTrace } from './privacy.js';
 import { collectPages, type Catalog } from './pagination.js';
 import { spawn, ChildProcess } from 'child_process';
 import { EventEmitter } from 'events';
@@ -94,15 +96,26 @@ function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promi
   });
 }
 
-/** Values that must never leave the backend (imported tokens, secrets). */
-const REDACTED = '********';
-
-function redactRecord(obj?: Record<string, string>): Record<string, string> | undefined {
-  if (!obj) return obj;
-  return Object.fromEntries(Object.keys(obj).map((key) => [key, REDACTED]));
-}
-
 export class MCPClientManager extends EventEmitter {
+  private grants = new Map<string, BrowserGrant>();
+
+  authorizationUrl(id: string) {
+    return this.grants.get(id)?.authorizationUrl;
+  }
+
+  async finishAuthorization(params: URLSearchParams) {
+    const grant = [...this.grants.values()].find(g => g.accepts(params.get('state') || ''));
+    if (!grant) throw new Error('Unknown authorization');
+    await grant.finish(params);
+  }
+
+  forgetAuthorization(id: string) {
+    const grant = this.grants.get(id);
+    if (!grant) return;
+    this.grants.delete(id);
+    grant.invalidateCredentials('all');
+  }
+
   private servers: Map<string, ServerConfig> = new Map();
   private activeId: string | null = null;
   private activeState: ServerState | null = null;
@@ -168,10 +181,7 @@ export class MCPClientManager extends EventEmitter {
   /** Client-facing server list: env values are redacted (the client never
    *  needs them; they only exist for the backend spawn). */
   getServersForClient(): ServerConfig[] {
-    return this.getServers().map((config) => ({
-      ...config,
-      env: redactRecord(config.env)
-    }));
+    return this.getServers().map(publicConfig);
   }
 
   /** Client-facing active state: same redaction as getServersForClient. */
@@ -179,7 +189,8 @@ export class MCPClientManager extends EventEmitter {
     if (!this.activeState) return null;
     return {
       ...this.activeState,
-      config: { ...this.activeState.config, env: redactRecord(this.activeState.config.env) }
+      error: publicTrace(this.activeState.error) as string | undefined,
+      config: publicConfig(this.activeState.config)
     };
   }
 
@@ -204,6 +215,7 @@ export class MCPClientManager extends EventEmitter {
         await this.disconnect();
       });
     }
+    this.forgetAuthorization(id);
     const removed = this.servers.delete(id);
     if (removed) {
       this.persistServers();
@@ -227,6 +239,7 @@ export class MCPClientManager extends EventEmitter {
   private addLog(log: Omit<JsonRpcMessageLog, 'id'>): JsonRpcMessageLog {
     const entry: JsonRpcMessageLog = {
       ...log,
+      data: publicTrace(log.data),
       id: `log-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`
     };
     this.logs.push(entry);
@@ -563,6 +576,16 @@ export class MCPClientManager extends EventEmitter {
       throw new Error(`Invalid ${config.transport} url: ${e?.message || config.url}`);
     }
 
+    let authProvider: BrowserGrant | undefined;
+    if (config.oauth) {
+      if (config.transport !== 'streamable-http' || !secureEndpoint(parsed) ||
+          Object.keys(config.headers || {}).length) throw new Error('Invalid OAuth configuration');
+      authProvider = this.grants.get(config.id) || new BrowserGrant(
+        'http://127.0.0.1:' + (Number(process.env.PORT) || 4999) + '/api/oauth/callback'
+      );
+      authProvider.cancel();
+      this.grants.set(config.id, authProvider);
+    }
     const headerEntries = Object.entries(config.headers || {});
     const headerInit =
       headerEntries.length > 0 ? { headers: Object.fromEntries(headerEntries) } : undefined;
@@ -574,8 +597,9 @@ export class MCPClientManager extends EventEmitter {
     // merges _commonHeaders), so auth-protected endpoints handshake fine.
     const transport =
       config.transport === 'streamable-http'
-        ? new StreamableHTTPClientTransport(parsed, { requestInit: headerInit })
+        ? new StreamableHTTPClientTransport(parsed, { requestInit: headerInit, authProvider })
         : new SSEClientTransport(parsed, { requestInit: headerInit });
+    if (authProvider && transport instanceof StreamableHTTPClientTransport) authProvider.transport = transport;
     this.remoteTransport = transport;
 
     // Pipe transport-level frames into the protocol inspector. The SDK emits

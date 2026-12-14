@@ -8,6 +8,7 @@ export interface ServerConfig {
   args?: string[];
   env?: Record<string, string>;
   url?: string;
+  oauth?: boolean;
   headers?: Record<string, string>;
   isBuiltIn?: boolean;
   source?: 'manual' | 'claude' | 'cursor' | 'antigravity';

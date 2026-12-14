@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Authorization and privacy
+- Add Streamable HTTP selection and opt-in browser authorization with PKCE.
+- Keep OAuth credentials in memory and support cancelling and forgetting local authorization.
+- Mask sensitive settings and common credential fields in inspector events.
+- Save imported servers without starting them. Preview identifiers expire after five minutes.
+
 ### Protocol
 - Discover the HTTP protocol revision automatically with the v2 TypeScript client.
 - Report the accepted remote revision and stop advertising unimplemented remote callbacks.

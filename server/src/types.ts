@@ -10,6 +10,7 @@ export interface ServerConfig {
   env?: Record<string, string>;
   // sse fields
   url?: string;
+  oauth?: boolean;
   headers?: Record<string, string>;
   // metadata
   isBuiltIn?: boolean;

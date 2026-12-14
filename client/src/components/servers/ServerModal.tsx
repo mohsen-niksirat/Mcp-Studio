@@ -8,7 +8,7 @@ import { cn } from '../../lib/cn';
 interface ServerModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onServerAdded: (config: ServerConfig) => void;
+  onServerAdded: (config: ServerConfig, connect?: boolean) => void;
   initialTab?: 'create' | 'import';
 }
 
@@ -62,7 +62,8 @@ export const ServerModal: React.FC<ServerModalProps> = ({
   const [transport, setTransport] = useState<TransportType>('stdio');
   const [command, setCommand] = useState('npx');
   const [argsStr, setArgsStr] = useState('-y @modelcontextprotocol/server-filesystem C:\\Users');
-  const [url, setUrl] = useState('http://localhost:8000/sse');
+  const [oauth, setOauth] = useState(false);
+  const [url, setUrl] = useState('http://localhost:8000/mcp');
   const [envStr, setEnvStr] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -77,10 +78,11 @@ export const ServerModal: React.FC<ServerModalProps> = ({
     // modal sessions.
     setTab(initialTab);
     setName('');
+    setOauth(false);
     setTransport('stdio');
     setCommand('npx');
     setArgsStr('-y @modelcontextprotocol/server-filesystem C:\\Users');
-    setUrl('http://localhost:8000/sse');
+    setUrl('http://localhost:8000/mcp');
     setEnvStr('');
     setIsSubmitting(false);
     setError(null);
@@ -123,7 +125,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
       return;
     }
 
-    if (transport === 'sse') {
+    if (transport !== 'stdio') {
       let urlOk = false;
       try {
         const parsedUrl = new URL(url);
@@ -132,12 +134,12 @@ export const ServerModal: React.FC<ServerModalProps> = ({
         urlOk = false;
       }
       if (!urlOk) {
-        setError('Please provide a valid http(s) URL for the SSE endpoint');
+        setError('Please provide a valid http(s) URL for the remote endpoint');
         return;
       }
     }
 
-    const trimmedArgs = argsStr.trim();
+    const trimmedArgs = transport === 'stdio' ? argsStr.trim() : '';
     let args: string[];
     if (trimmedArgs.startsWith('[')) {
       try {
@@ -176,8 +178,9 @@ export const ServerModal: React.FC<ServerModalProps> = ({
         transport,
         command: transport === 'stdio' ? command : undefined,
         args: transport === 'stdio' ? args : undefined,
-        env: parsedEnv,
-        url: transport === 'sse' ? url : undefined
+        env: transport === 'stdio' ? parsedEnv : undefined,
+        oauth: transport === 'streamable-http' && oauth,
+        url: transport !== 'stdio' ? url : undefined
       });
 
       onServerAdded(created);
@@ -206,11 +209,8 @@ export const ServerModal: React.FC<ServerModalProps> = ({
 
     setIsSubmitting(true);
     try {
-      await api.importServers(serversToImport);
-      const updated = await api.getServers();
-      if (updated.servers.length > 0) {
-        onServerAdded(updated.servers[updated.servers.length - 1]);
-      }
+      const { imported } = await api.importServers(serversToImport.map(({ id }) => ({ id })));
+      for (const server of imported) onServerAdded(server, false);
       onClose();
     } catch (err: any) {
       setError(err.message || 'Import failed');
@@ -319,18 +319,18 @@ export const ServerModal: React.FC<ServerModalProps> = ({
 
                   <button
                     type="button"
-                    onClick={() => setTransport('sse')}
+                    onClick={() => setTransport('streamable-http')}
                     className={cn(
                       'flex items-center gap-2.5 p-3 rounded-lg border text-left transition-colors',
-                      transport === 'sse'
+                      transport !== 'stdio'
                         ? 'bg-brand-600/15 border-brand-500/40 text-brand-200'
                         : 'bg-surface-900/60 border-surface-800 text-slate-400 hover:border-surface-700'
                     )}
                   >
                     <Globe className="h-4 w-4 shrink-0 text-brand-400" />
                     <div>
-                      <div className="text-xs font-semibold">SSE (Remote HTTP)</div>
-                      <div className="text-[11px] text-slate-400">Server-Sent Events URL</div>
+                      <div className="text-xs font-semibold">Remote HTTP</div>
+                      <div className="text-[11px] text-slate-400">Streamable HTTP or SSE</div>
                     </div>
                   </button>
                 </div>
@@ -380,13 +380,27 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                 </>
               ) : (
                 <div>
+                  <label className="block text-xs text-slate-300 mb-3">
+                    Remote transport
+                    <select value={transport} onChange={e => setTransport(e.target.value as TransportType)}
+                      className="ml-3 rounded border border-surface-700 bg-surface-900 p-2">
+                      <option value="streamable-http">Streamable HTTP</option>
+                      <option value="sse">Legacy SSE</option>
+                    </select>
+                  </label>
+                  {transport === 'streamable-http' && (
+                    <label className="flex gap-2 text-xs text-slate-300 mb-3">
+                      <input type="checkbox" checked={oauth} onChange={e => setOauth(e.target.checked)} />
+                      Use OAuth with PKCE (HTTPS or loopback)
+                    </label>
+                  )}
                   <label htmlFor="server-url" className="block text-xs font-medium text-slate-300 mb-1.5">
-                    SSE Endpoint URL
+                    Endpoint URL
                   </label>
                   <input
                     id="server-url"
                     type="url"
-                    placeholder="http://localhost:8000/sse"
+                    placeholder="http://localhost:8000/mcp"
                     value={url}
                     onChange={(e) => setUrl(e.target.value)}
                     className="w-full bg-surface-900 border border-surface-800 rounded-md px-3.5 py-2 text-sm text-slate-200 font-mono placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500/60"
@@ -421,6 +435,10 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                 </div>
               ) : (
                 <div className="space-y-3">
+                  <p className="text-xs text-slate-300">
+                    Import saves the selected configurations locally. Select a server later to connect.
+                    Review arguments and credentials in the source file before importing.
+                  </p>
                   {detectedConfigs.map((group, gIdx) => (
                     <div key={gIdx} className="bg-surface-900/70 border border-surface-800 rounded-lg p-3 space-y-2">
                       <div className="flex items-center justify-between text-xs font-medium text-slate-300">
@@ -452,7 +470,7 @@ export const ServerModal: React.FC<ServerModalProps> = ({
                             <div className="flex-1 truncate">
                               <div className="text-xs font-medium text-slate-200">{s.name}</div>
                               <div className="text-[11px] font-mono text-slate-400 truncate">
-                                {s.command} {s.args?.join(' ')}
+                                {s.command || s.url}
                               </div>
                             </div>
                           </label>

@@ -51,3 +51,19 @@ test.describe('Server management', () => {
     await expect(select.locator('option', { hasText: serverName })).toHaveCount(1);
   });
 });
+
+test('remote transport selection exposes OAuth only for Streamable HTTP', async ({ page }) => {
+  await openApp(page);
+  await page.getByRole('banner').getByRole('button', { name: 'Add Server' }).click();
+  const dialog = page.getByRole('dialog', { name: 'MCP Server Management' });
+  await dialog.getByRole('button', { name: /Remote HTTP/ }).click();
+  const transport = dialog.getByLabel('Remote transport');
+  await expect(transport).toHaveValue('streamable-http');
+  const oauth = dialog.getByRole('checkbox', { name: /Use OAuth/ });
+  await oauth.check();
+  await expect(oauth).toBeChecked();
+  await transport.selectOption('sse');
+  await expect(oauth).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+});

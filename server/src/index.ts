@@ -1,3 +1,5 @@
+import { secureEndpoint } from './mcp/oauth.js';
+import { publicConfig, publicTrace, ImportPreviews } from './mcp/privacy.js';
 import http from 'http';
 import path from 'path';
 import express from 'express';
@@ -36,6 +38,11 @@ app.use(
     origin: (origin, cb) => cb(null, isAllowedOrigin(origin))
   })
 );
+app.use((req, res, next) => {
+  if (!isAllowedOrigin(req.headers.origin)) return res.sendStatus(403);
+  if (req.path.startsWith('/api/')) res.set('Cache-Control', 'no-store');
+  next();
+});
 app.use(express.json({ limit: '10mb' }));
 
 const clientManager = new MCPClientManager();
@@ -93,7 +100,7 @@ clientManager.on('log', (log) => {
 });
 
 clientManager.on('notification', (notif) => {
-  broadcast('notification', notif);
+  broadcast('notification', publicTrace(notif));
 });
 
 clientManager.on('logs:cleared', () => {
@@ -103,15 +110,12 @@ clientManager.on('logs:cleared', () => {
 clientManager.on('state:crashed', (payload) => {
   broadcast('state:crashed', {
     ...payload,
-    config: { ...payload.config, env: redactEnv(payload.config.env) }
+    error: publicTrace(payload.error),
+    config: publicConfig(payload.config)
   });
 });
 
-/** Mirror of the backend redaction: env values never leave the process. */
-function redactEnv(env?: Record<string, string>): Record<string, string> | undefined {
-  if (!env) return env;
-  return Object.fromEntries(Object.keys(env).map((key) => [key, '********']));
-}
+const previews = new ImportPreviews();
 
 // Secure AI chat proxy: provider keys arrive in the request body and are
 // forwarded server-side so they never appear in any URL.
@@ -133,13 +137,21 @@ const VALID_TRANSPORTS = new Set(['stdio', 'sse', 'streamable-http', 'mock']);
  */
 function validateServerInput(
   input: any
-): { name: string; transport: any; command?: string; args?: string[]; env?: Record<string, string>; url?: string; headers?: Record<string, string> } | string {
+): { name: string; transport: any; oauth?: boolean; command?: string; args?: string[]; env?: Record<string, string>; url?: string; headers?: Record<string, string> } | string {
   if (typeof input?.name !== 'string' || !input.name.trim()) {
     return 'name must be a non-empty string';
   }
   const transport = input.transport;
   if (typeof transport !== 'string' || !VALID_TRANSPORTS.has(transport)) {
     return `transport must be one of: ${Array.from(VALID_TRANSPORTS).join(', ')}`;
+  }
+  if (input.oauth === true) {
+    try {
+      if (transport !== 'streamable-http' || !secureEndpoint(new URL(input.url)) ||
+          Object.keys(input.headers || {}).length) return 'OAuth requires HTTPS or loopback HTTP without custom headers';
+    } catch {
+      return 'Invalid OAuth endpoint';
+    }
   }
   const isRecordOfStrings = (v: any) =>
     v === undefined ||
@@ -168,6 +180,7 @@ function validateServerInput(
   }
   return {
     name: input.name,
+    oauth: input.oauth === true,
     transport,
     command: input.command,
     args: input.args,
@@ -187,9 +200,9 @@ app.post('/api/servers', (req, res) => {
       ...validated,
       source: 'manual'
     });
-    res.status(201).json({ ...created, env: redactEnv(created.env) });
+    res.status(201).json(publicConfig(created));
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: publicTrace(err.message) });
   }
 });
 
@@ -198,12 +211,33 @@ app.delete('/api/servers/:id', (req, res) => {
   res.json({ success });
 });
 
+app.get('/api/oauth/callback', async (req, res) => {
+  res.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }).type('text');
+  if (req.hostname !== '127.0.0.1' || !['127.0.0.1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress || '')) {
+    return res.sendStatus(403);
+  }
+  try {
+    await clientManager.finishAuthorization(new URL(req.originalUrl, 'http://127.0.0.1').searchParams);
+    res.send('Authorization complete. Return to MCP Studio and select Connect again.');
+  } catch {
+    res.status(400).send('Authorization declined, invalid or expired. Return to MCP Studio and start again.');
+  }
+});
+
+app.delete('/api/servers/:id/oauth', async (req, res) => {
+  if (clientManager.getActiveState()?.config.id === req.params.id) await clientManager.disconnect();
+  clientManager.forgetAuthorization(req.params.id);
+  res.sendStatus(204);
+});
+
 app.post('/api/servers/:id/connect', async (req, res) => {
   try {
     const state = await clientManager.connect(req.params.id);
     res.json(clientManager.getActiveStateForClient());
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    const authorizationUrl = clientManager.authorizationUrl(req.params.id);
+    if (authorizationUrl) return res.set('Cache-Control', 'no-store').status(401).json({ authorizationUrl });
+    res.status(500).json({ error: publicTrace(err.message) });
   }
 });
 
@@ -212,7 +246,7 @@ app.post('/api/servers/:id/reconnect', async (req, res) => {
     await clientManager.reconnect(req.params.id);
     res.json(clientManager.getActiveStateForClient());
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: publicTrace(err.message) });
   }
 });
 
@@ -221,7 +255,7 @@ app.post('/api/servers/disconnect', async (req, res) => {
     await clientManager.disconnect();
     res.json({ success: true });
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: publicTrace(err.message) });
   }
 });
 
@@ -234,7 +268,7 @@ app.get('/api/servers/active/tools', async (req, res) => {
     const tools = await clientManager.listTools();
     res.json({ tools });
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: publicTrace(err.message) });
   }
 });
 
@@ -247,7 +281,7 @@ app.post('/api/servers/active/tools/call', async (req, res) => {
     const result = await clientManager.callTool(name, args || {});
     res.json(result);
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: publicTrace(err.message) });
   }
 });
 
@@ -256,7 +290,7 @@ app.get('/api/servers/active/resources', async (req, res) => {
     const data = await clientManager.listResources();
     res.json(data);
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: publicTrace(err.message) });
   }
 });
 
@@ -269,7 +303,7 @@ app.post('/api/servers/active/resources/read', async (req, res) => {
     const result = await clientManager.readResource(uri);
     res.json(result);
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: publicTrace(err.message) });
   }
 });
 
@@ -278,7 +312,7 @@ app.get('/api/servers/active/prompts', async (req, res) => {
     const prompts = await clientManager.listPrompts();
     res.json({ prompts });
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: publicTrace(err.message) });
   }
 });
 
@@ -291,7 +325,7 @@ app.post('/api/servers/active/prompts/get', async (req, res) => {
     const result = await clientManager.getPrompt(name, args || {});
     res.json(result);
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: publicTrace(err.message) });
   }
 });
 
@@ -301,7 +335,7 @@ app.post('/api/servers/active/benchmark', async (req, res) => {
     const stats = await clientManager.runBenchmark(iterations);
     res.json(stats);
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: publicTrace(err.message) });
   }
 });
 
@@ -334,9 +368,9 @@ app.delete('/api/logs', (req, res) => {
 app.get('/api/import/detect', (req, res) => {
   try {
     const detected = ConfigImporter.detectConfigs();
-    res.json({ detected });
+    res.json({ detected: previews.preview(detected) });
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: publicTrace(err.message) });
   }
 });
 
@@ -346,21 +380,28 @@ app.post('/api/import/apply', (req, res) => {
     if (!Array.isArray(servers)) {
       return res.status(400).json({ error: 'servers array required' });
     }
-    const imported: any[] = [];
-    for (const s of servers) {
-      const validated = validateServerInput(s);
-      if (typeof validated === 'string') {
-        return res.status(400).json({ error: `Invalid server "${s?.name ?? '?'}": ${validated}` });
+    const inputs = [];
+    const selected = new Set<string>();
+    for (const entry of servers) {
+      let original: any;
+      try {
+        original = previews.resolve(entry);
+      } catch {
+        return res.status(410).json({ error: 'Import preview expired. Detect servers again.' });
       }
-      const added = clientManager.addServer({
-        ...validated,
-        source: s.source || 'claude'
-      });
-      imported.push({ ...added, env: redactEnv(added.env) });
+      if (original !== entry) {
+        if (selected.has(entry.id)) return res.status(400).json({ error: 'Duplicate preview' });
+        selected.add(entry.id);
+      }
+      const validated = validateServerInput(original);
+      if (typeof validated === 'string') return res.status(400).json({ error: validated });
+      inputs.push({ ...validated, source: original.source || 'claude' });
     }
+    const imported = inputs.map(input => publicConfig(clientManager.addServer(input)));
+    for (const id of selected) previews.consume(id);
     res.json({ importedCount: imported.length, imported });
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: publicTrace(err.message) });
   }
 });
 

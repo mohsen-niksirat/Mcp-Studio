@@ -43,7 +43,7 @@ export class ServerStore {
     const dir = path.dirname(this.filePath);
     fs.mkdirSync(dir, { recursive: true });
     const tmp = `${this.filePath}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(servers, null, 2), 'utf8');
+    fs.writeFileSync(tmp, JSON.stringify(servers, null, 2), { encoding: 'utf8', mode: 0o600 });
     // Atomic on POSIX and on Windows (NTFS) for practical purposes.
     fs.renameSync(tmp, this.filePath);
   }

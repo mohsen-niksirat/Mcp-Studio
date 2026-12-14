@@ -148,6 +148,31 @@ A repeated cursor, connection change or limit violation rejects the list.
 An unsupported resource method (-32601 on the initial request) returns an
 empty list for that method so its sibling can still load.
 
+### OAuth for local Studio
+
+1. In **Add Server**, choose **Remote HTTP** and **Streamable HTTP**.
+2. Use an HTTPS endpoint (HTTP is accepted on loopback for local development).
+   Check **Use OAuth with PKCE**. Custom headers cannot be combined with OAuth.
+3. If challenged, verify the authorization host before following the link.
+   Complete approval in the browser, return to Studio and select **Connect after approval**.
+4. **Forget local authorization** disconnects the server and clears local grant
+   state. Revoke the application at your provider to remove the provider grant.
+
+The callback uses `http://127.0.0.1:4999/api/oauth/callback` with the configured
+backend port. Run the browser and backend on the same machine. Providers need
+compatible discovery, public client registration and S256 support. The pending
+flow expires after five minutes. Restarting the backend clears OAuth credentials.
+
+### Local data
+
+Imported server settings are saved without connecting. Review the source
+file before selecting an imported server. Import previews expire after five
+minutes. Studio masks configured arguments, header and environment values
+in browser-facing settings. The local `~/.mcp-studio/servers.json` file still
+contains the original non-OAuth settings in plaintext. Restrict access to it.
+The inspector masks common sensitive fields, but arbitrary tool output can
+contain personal or confidential text. Review traces before sharing.
+
 ---
 
 ## 🔐 Secure AI Chat Proxy

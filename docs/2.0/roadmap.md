@@ -108,3 +108,27 @@ Verification on 2026-12-14 passed the server chain including pagination,
 cases in 2.9 minutes. Production E2E ran serially without retries. The stdio
 DEP0190 warning remains open. No new credentials or external test targets
 were added. The HTTP tests use loopback only.
+
+## Phase 02
+
+The SDK handles discovery, registration, PKCE and exchange. BrowserGrant
+owns per-registration ephemeral state, checks redirect and callback state,
+and allows one exchange within five minutes. Callback errors return generic text.
+The UI requires an explicit sign-in link and reconnect after approval.
+Cancellation and removal clear local data. Provider-side revocation remains
+a separate action. A local HTTP test provider recomputes the S256 challenge,
+serves a protected MCP endpoint, and checks fresh approval after local removal.
+No public account or external issuer has been tested.
+
+Import preview records are bounded to 2,000 entries and resolved by ID on
+the server to avoid sending original headers, arguments or environment values
+to the browser. A stale preview requires another scan. Restricted file modes
+apply to new writes where supported. The existing JSON configuration file
+is still plaintext. Field-based masking cannot classify arbitrary free text.
+Keep Studio on a trusted local machine. Multi-user isolation and an OS-backed
+credential store are outside the current implementation.
+
+Verification passed on 2026-12-14. Server tests include the loopback OAuth
+exchange and privacy checks. Client tests passed 15/15. Both type checks
+and the production build passed. Production E2E passed 15/15 in six minutes,
+including the new remote selection and OAuth controls in three browsers.

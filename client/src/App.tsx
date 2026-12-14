@@ -50,6 +50,7 @@ export const App: React.FC = () => {
   const [pendingTool, setPendingTool] = useState<string | null>(null);
   // Surfaced when the backend itself cannot be reached (distinct from
   // "no tools on the active server").
+  const [grant, setGrant] = useState<{ id: string; url: string } | null>(null);
   const [backendError, setBackendError] = useState<string | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
@@ -215,6 +216,7 @@ export const App: React.FC = () => {
   };
 
   const handleConnect = async (id: string) => {
+    setGrant(null);
     const seq = ++connectSeqRef.current;
     setIsConnecting(true);
     try {
@@ -224,7 +226,8 @@ export const App: React.FC = () => {
       await fetchActiveEntities();
     } catch (e: any) {
       if (connectSeqRef.current !== seq) return;
-      console.error('Connection failed', e);
+      if (e.authorizationUrl) setGrant({ id, url: e.authorizationUrl });
+      else console.error('Connection failed', e);
     } finally {
       if (connectSeqRef.current === seq) {
         setIsConnecting(false);
@@ -245,7 +248,7 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleServerAdded = (newConfig: ServerConfig) => {
+  const handleServerAdded = (newConfig: ServerConfig, connect = true) => {
     // Merge by id: re-adding an existing server (e.g. a re-import) must
     // replace it instead of appending a duplicate.
     setServers((prev) => {
@@ -255,7 +258,7 @@ export const App: React.FC = () => {
       next[idx] = newConfig;
       return next;
     });
-    handleConnect(newConfig.id);
+    if (connect) handleConnect(newConfig.id);
   };
 
   const handleClearLogs = async () => {
@@ -307,6 +310,27 @@ export const App: React.FC = () => {
             <span>Retry</span>
           </Button>
         </div>
+      )}
+
+      {(grant || activeState?.config.oauth) && (
+        <section aria-label="OAuth" className="flex flex-wrap items-center gap-4 px-4 py-2 text-xs bg-surface-900 text-slate-200">
+          {grant ? <>
+            <a href={grant.url} target="_blank" rel="noopener noreferrer" className="underline text-brand-300">
+              Authorize at {new URL(grant.url).host}
+            </a>
+            <Button size="sm" onClick={() => handleConnect(grant.id)}>Connect after approval</Button>
+          </> : <span>OAuth enabled for {activeState?.config.name}</span>}
+          <Button size="sm" variant="secondary" onClick={async () => {
+            const id = grant?.id ?? activeState?.config.id;
+            if (!id) return;
+            try {
+              await api.forgetAuthorization(id);
+              setGrant(null);
+            } catch {
+              window.alert('Could not clear local authorization. Try again.');
+            }
+          }}>{grant ? 'Cancel authorization' : 'Forget local authorization'}</Button>
+        </section>
       )}
 
       {/* Compact tab strip replaces the sidebar on narrow viewports (R-03) */}

@@ -97,6 +97,11 @@ export const api = {
     return res.ok;
   },
 
+  async forgetAuthorization(id: string) {
+    const res = await fetch(API_BASE + '/servers/' + encodeURIComponent(id) + '/oauth', { method: 'DELETE' });
+    if (!res.ok) throw new Error('Unable to clear authorization');
+  },
+
   async connect(id: string): Promise<ServerState> {
     if (isStandaloneWeb) {
       return browserAdapter.getActiveState();
@@ -104,6 +109,9 @@ export const api = {
     const res = await fetch(`${API_BASE}/servers/${id}/connect`, { method: 'POST' });
     if (!res.ok) {
       const err = await res.json().catch(() => ({ error: 'Connection failed' }));
+      if (res.status === 401 && err.authorizationUrl) {
+        throw Object.assign(new Error('Authorization required'), { authorizationUrl: err.authorizationUrl });
+      }
       throw new Error(err.error || 'Connection failed');
     }
     return res.json();

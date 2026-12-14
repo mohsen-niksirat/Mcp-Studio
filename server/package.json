@@ -8,7 +8,7 @@
     "build": "tsc",
     "build:bundle": "esbuild src/index.ts --bundle --platform=node --format=cjs --outfile=dist/index.js",
     "start": "node dist/index.js",
-    "test": "tsx test/index.test.ts && tsx test/chat-proxy.test.ts && tsx test/crash-resilience.test.ts && tsx test/id-matching.test.ts && tsx test/rpc-timeout.test.ts && tsx test/connect-race.test.ts && tsx test/persistence.test.ts && tsx test/crash-retry.test.ts && tsx test/pagination.test.ts",
+    "test": "tsx test/index.test.ts && tsx test/chat-proxy.test.ts && tsx test/crash-resilience.test.ts && tsx test/id-matching.test.ts && tsx test/rpc-timeout.test.ts && tsx test/connect-race.test.ts && tsx test/persistence.test.ts && tsx test/crash-retry.test.ts && tsx test/pagination.test.ts && tsx test/privacy.test.ts && tsx test/oauth.test.ts",
     "test:coverage": "c8 --reporter=lcov --include \"src/**\" node --import tsx test/run-all.ts",
     "typecheck": "tsc --noEmit"
   },
