@@ -2,7 +2,7 @@ import { StudioDialog } from '../ui/StudioDialog';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   AlertCircle,
-  ArrowRight,
+  ArrowUpRight, Calculator, Cpu, Users, Braces, Workflow,
   Bot,
   CheckCircle2,
   ChevronDown,
@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { AIProvider, ChatConfig, ChatMessage, ToolItem } from '../../types';
 import { ChatSandboxService } from '../../lib/chat-service';
-import { Badge, Button } from '../ui/primitives';
+import { Button } from '../ui/primitives';
 import { cn } from '../../lib/cn';
 
 interface ChatSandboxViewProps {
@@ -200,7 +200,7 @@ export const ChatSandboxView: React.FC<ChatSandboxViewProps> = ({ tools, serverI
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (!e.nativeEvent.isComposing && e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSend();
     }
@@ -254,17 +254,29 @@ export const ChatSandboxView: React.FC<ChatSandboxViewProps> = ({ tools, serverI
       : config.provider === 'nvidia' ? `NVIDIA (${config.model})`
       : `OpenAI (${config.model})`;
 
-  const suggestions = [
-    'What are the host CPU specs and available RAM?',
-    'Calculate 2 to the power of 16 using math_calculator',
-    'Generate 4 mock developer user profiles',
-    'Prettify this JSON: {"id":1,"status":"ok","count":42}'
-  ];
+  const composer = useRef<HTMLTextAreaElement>(null);
+  const examples = new Map([
+    ['math_calculator', { icon: Calculator, title: 'Run a calculation', prompt: 'Calculate 7 multiply 8 using math_calculator' }],
+    ['system_monitor', { icon: Cpu, title: 'Inspect the system', prompt: 'What are the host CPU specs and available RAM?' }],
+    ['generate_mock_users', { icon: Users, title: 'Generate test data', prompt: 'Generate 4 mock developer user profiles' }],
+    ['json_transformer', { icon: Braces, title: 'Format JSON', prompt: 'Prettify this JSON: {"id":1,"status":"ok","count":42}' }]
+  ]);
+  const suggestions = tools
+    .filter(({ name }) => config.provider !== 'mock' || (examples.has(name) && name !== 'json_transformer'))
+    .slice(0, 4)
+    .map(({ name }) => ({ name, ...(examples.get(name) ?? {
+      icon: Wrench, title: 'Explore tool', prompt: 'What inputs does ' + name + ' need?'
+    }) }));
+
+  function draft(prompt: string) {
+    setInput(value => value ? value + '\n' + prompt : prompt);
+    composer.current?.focus();
+  }
 
   return (
     <div className="flex-1 flex flex-col bg-surface-950 overflow-hidden">
       {/* Header */}
-      <div className="px-5 py-3 border-b border-surface-800 bg-surface-900/40 flex items-center justify-between">
+      <div className="px-5 py-3 gap-2 flex-wrap border-b border-surface-800 bg-surface-900/40 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <div className="h-8 w-8 rounded-lg bg-brand-600/15 border border-brand-500/25 flex items-center justify-center">
             <Bot className="h-4 w-4 text-brand-400" />
@@ -274,7 +286,7 @@ export const ChatSandboxView: React.FC<ChatSandboxViewProps> = ({ tools, serverI
               <span className="text-sm font-semibold text-slate-100">
                 AI Chat Sandbox
               </span>
-              <Badge tone="brand">{providerLabel}</Badge>
+              <span className="text-xs text-brand-300 truncate max-w-[32vw]" title={providerLabel}>{providerLabel}</span>
             </div>
             <p className="text-[11px] text-slate-400">
               Review each tool call before execution
@@ -407,31 +419,27 @@ export const ChatSandboxView: React.FC<ChatSandboxViewProps> = ({ tools, serverI
       )}
 
       {/* Messages */}
-      <div className="flex-1 p-5 overflow-y-auto space-y-5">
+      <div className="flex-1 p-5 overflow-y-auto space-y-5 w-full max-w-4xl mx-auto">
         {messages.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-center max-w-lg mx-auto space-y-4">
-            <div className="h-12 w-12 rounded-2xl bg-surface-900 border border-surface-800 flex items-center justify-center">
-              <Bot className="h-6 w-6 text-brand-400" />
+          <div className="min-h-full flex flex-col justify-center max-w-2xl mx-auto py-4">
+            <div className="flex items-center gap-2 text-brand-300 text-xs font-semibold tracking-wide">
+              <Workflow className="h-5 w-5" /> {tools.length} tools available
             </div>
-            <div>
-              <h3 className="text-base font-semibold text-slate-100">
-                Welcome to AI Chat Sandbox
-              </h3>
-              <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                Test your MCP tools with an autonomous AI agent. Type a question
-                or pick a suggestion below.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full pt-2">
-              {suggestions.map((sug, i) => (
-                <button
-                  key={i}
-                  onClick={() => handleSend(sug)}
-                  className="p-3 bg-surface-900/60 hover:bg-surface-800 border border-surface-800 hover:border-brand-500/30 rounded-lg text-left text-xs text-slate-300 transition-colors group flex items-start gap-2"
-                >
-                  <ArrowRight className="h-3.5 w-3.5 text-brand-400 mt-0.5 shrink-0 group-hover:translate-x-0.5 transition-transform" />
-                  <span>{sug}</span>
+            <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight mt-3">What would you like to test?</h2>
+            <p className="text-sm text-slate-400 mt-2 mb-6">
+              {suggestions.length ? 'Choose a starting point, then edit your message before sending.'
+                : tools.length ? 'Choose a model in AI Settings to work with these tools.' : 'Connect a server with tools to see suggested tasks.'}
+            </p>
+            <div className={cn("grid gap-3", suggestions.length === 3 ? "lg:grid-cols-3" : "sm:grid-cols-2")}>
+              {suggestions.map(({ name, title, prompt, icon: Icon }) => (
+                <button key={name} onClick={() => draft(prompt)} title={prompt}
+                  className="group relative min-w-0 flex flex-col items-start gap-3 p-4 rounded-xl border border-surface-800 bg-surface-900 text-left hover:border-brand-400/50 hover:bg-surface-800 transition-colors">
+                  <Icon className="w-5 h-5 shrink-0 text-brand-300" />
+                  <span className="min-w-0 w-full">
+                    <span className="block text-sm font-medium">{title}</span>
+                    <span className="block truncate font-mono text-xs text-slate-400 mt-1">{name}</span>
+                  </span>
+                  <ArrowUpRight className="absolute top-4 right-4 w-4 h-4 text-slate-400 group-hover:text-brand-300" />
                 </button>
               ))}
             </div>
@@ -540,7 +548,7 @@ export const ChatSandboxView: React.FC<ChatSandboxViewProps> = ({ tools, serverI
                         : 'bg-surface-900 border border-surface-800 text-slate-200'
                     )}
                   >
-                    <div className="whitespace-pre-wrap">{m.content}</div>
+                    <div dir="auto" className="whitespace-pre-wrap break-words text-sm leading-6">{m.content}</div>
                   </div>
 
                   <div className="text-[10px] text-slate-400 font-mono px-1">
@@ -577,33 +585,36 @@ export const ChatSandboxView: React.FC<ChatSandboxViewProps> = ({ tools, serverI
       )}
       {isLoading && <Button size="sm" className="self-end mr-4" onClick={() => run.current?.abort()}>Stop response</Button>}
       {/* Input */}
-      <div className="p-4 border-t border-surface-800 bg-surface-900/40 space-y-2">
+      <div className="w-full max-w-4xl mx-auto px-5 pt-2 pb-4 space-y-2">
         <div className="relative">
           <textarea
-            rows={2}
+            ref={composer}
+            dir="auto"
+            aria-label="Chat message"
+            rows={3}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder={`Ask the AI agent to execute tools from ${tools.length} active MCP capabilities...`}
-            className="w-full bg-surface-900 border border-surface-800 rounded-xl px-4 py-2.5 pr-12 text-xs text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500/60 resize-none"
+            placeholder="Ask the AI agent about your tools…"
+            className="w-full bg-surface-900 border border-surface-800 rounded-xl px-4 py-2.5 pr-14 text-sm leading-6 text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500/60 resize-none"
           />
           <Button
             size="icon"
             variant="primary"
             onClick={() => handleSend()}
             disabled={isLoading || !input.trim()}
-            className="absolute right-2.5 bottom-2.5 h-8 w-8 rounded-lg"
+            className="absolute right-2.5 bottom-4 h-9 w-9 rounded-lg"
             title="Send message"
           >
             <Send className="h-4 w-4" />
           </Button>
         </div>
 
-        <div className="flex items-center justify-between text-[11px] text-slate-400 px-1 font-mono">
-          <span>Enter to send · Shift+Enter for a new line</span>
+        <div className="flex items-center justify-between text-xs text-slate-400 px-1">
+          <span>Enter to send · Shift+Enter for newline</span>
           <span className="flex items-center gap-1">
             <Wrench className="h-3 w-3 text-brand-400" />
-            <span>{tools.length} MCP tools exposed to agent</span>
+            <span>{tools.length} tools available</span>
           </span>
         </div>
       </div>

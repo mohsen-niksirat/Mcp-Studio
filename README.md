@@ -438,4 +438,8 @@ resources. Closing the preview removes the frame.
 
 ## Windows release
 
-See the [2.0 installation, verification and rollback guide](docs/2.0/release.md). For a local package, run `pnpm install --frozen-lockfile`, `pnpm build` and `pwsh -File scripts/package-windows.ps1` with the Windows x64 Go toolchain specified in desktop/go.mod. The script verifies an extracted copy before writing the ZIP and SHA-256 file to dist.
+See the [2.1 installation, verification and rollback guide](docs/2.0/release.md). For a local package, run `pnpm install --frozen-lockfile`, `pnpm build` and `pwsh -File scripts/package-windows.ps1` with the Windows x64 Go toolchain specified in desktop/go.mod. The script verifies an extracted copy before writing the ZIP and SHA-256 file to dist.
+
+### Workspace in 2.1
+
+Connect the demo server, open AI Chat Sandbox and select **Run a calculation**. Edit the draft and press Enter to send it. Review the proposed arguments before allowing execution. The simulator offers examples only for supported tools. For other servers, choose a compatible model under AI Settings. See the [interface notes](docs/2.0/workspace.md).

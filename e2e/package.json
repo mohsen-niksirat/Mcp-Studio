@@ -1,6 +1,6 @@
 {
   "name": "mcp-studio-e2e",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Playwright end-to-end tests for MCP-Studio",
   "private": true,
   "scripts": {

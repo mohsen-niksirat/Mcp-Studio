@@ -71,7 +71,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <header className="h-14 border-b border-surface-800 bg-surface-950/90 backdrop-blur-sm px-4 sm:px-6 flex items-center justify-between gap-4 sticky top-0 z-40">
       {/* Brand */}
-      <div className="flex items-center gap-3 min-w-0">
+      <div className="flex items-center gap-3 min-w-0 md:w-52">
         <BrandMark className="h-8 w-8 shrink-0" />
         <div className="min-w-0">
           <div className="flex items-center gap-2">
@@ -80,20 +80,20 @@ export const Navbar: React.FC<NavbarProps> = ({
             </span>
           </div>
           <p className="text-[11px] text-slate-400 truncate">
-            Visual testing studio for MCP servers
+            Developer workspace
           </p>
         </div>
       </div>
 
       {/* Server switcher */}
-      <div className="flex items-center gap-2 min-w-0 flex-1 justify-center">
+      <div className="flex items-center gap-2 min-w-0 flex-1 justify-start">
         <div className="flex items-center bg-surface-900 border border-surface-800 rounded-lg overflow-hidden">
           <div className="relative">
             <select
               value={activeState?.config.id || ''}
               onChange={(e) => onSelectServer(e.target.value)}
               aria-label="Active MCP server"
-              className="appearance-none bg-transparent pl-3 pr-7 py-1.5 text-sm font-medium text-slate-200 focus:outline-none cursor-pointer max-w-[160px] sm:max-w-[220px] truncate"
+              className="appearance-none bg-transparent pl-3 pr-7 py-1.5 text-sm font-medium text-slate-200 focus:outline-none cursor-pointer max-w-[160px] sm:max-w-[190px] lg:max-w-[300px] truncate"
             >
               <option value="" disabled className="bg-surface-900">
                 Select server...
@@ -139,7 +139,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
         </div>
 
-        <Button size="sm" variant="primary" onClick={onOpenAddServer}>
+        <Button size="sm" variant="primary" aria-label="Add Server" onClick={onOpenAddServer}>
           <Plus className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">Add Server</span>
         </Button>
@@ -147,13 +147,6 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* Actions */}
       <div className="flex items-center gap-1.5">
-        {isConnected && activeState?.serverInfo && (
-          <div className="hidden lg:flex items-center gap-1.5 text-[11px] font-mono text-slate-400 bg-surface-900/60 border border-surface-800 rounded-md px-2 py-1">
-            <span className="text-brand-400">{activeState.serverInfo.name}</span>
-            <span className="text-slate-600">·</span>
-            <span>v{activeState.serverInfo.version}</span>
-          </div>
-        )}
 
         {onOpenCommandPalette && (
           <button

@@ -95,41 +95,44 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   return (
-    <aside className="hidden md:flex w-60 border-r border-surface-800 bg-surface-950 flex-col shrink-0">
+    <aside className="hidden md:flex w-60 border-r border-surface-800 bg-surface-900/60 flex-col shrink-0">
       <nav className="flex-1 p-2 space-y-0.5 overflow-y-auto" aria-label="Workspaces">
-        <div className="px-3 py-2 section-label">Workspaces</div>
+        <div className="px-3 py-2 section-label">Workspace</div>
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
           const count = item.badgeKey ? badgeCount[item.badgeKey] : undefined;
 
           return (
-            <button
-              key={item.id}
-              onClick={() => onTabChange(item.id)}
-              aria-current={isActive ? 'page' : undefined}
-              className={cn(
-                'w-full flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
-                isActive
-                  ? 'bg-brand-600/15 text-brand-300'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-surface-900/60'
-              )}
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <Icon
-                  className={cn(
-                    'h-4 w-4 shrink-0',
-                    isActive ? 'text-brand-400' : 'text-slate-400'
-                  )}
-                />
-                <span className="truncate">{item.label}</span>
-              </div>
-              {count !== undefined && count > 0 && (
-                <Badge tone={isActive ? 'brand' : 'neutral'}>
-                  {count}
-                </Badge>
-              )}
-            </button>
+            <React.Fragment key={item.id}>
+              {item.id === 'collections' && <div className="section-label px-3 pt-6 pb-2">Testing &amp; diagnostics</div>}
+              <button
+                title={item.description}
+                onClick={() => onTabChange(item.id)}
+                aria-current={isActive ? 'page' : undefined}
+                className={cn(
+                  'w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
+                  isActive
+                    ? 'bg-brand-500/10 text-brand-300 ring-1 ring-inset ring-brand-400/20'
+                    : 'text-slate-300 hover:text-white hover:bg-surface-800'
+                )}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <Icon
+                    className={cn(
+                      'h-4 w-4 shrink-0',
+                      isActive ? 'text-brand-400' : 'text-slate-400'
+                    )}
+                  />
+                  <span className="truncate">{item.label}</span>
+                </div>
+                {count !== undefined && count > 0 && (
+                  <Badge tone={isActive ? 'brand' : 'neutral'}>
+                    {count}
+                  </Badge>
+                )}
+              </button>
+            </React.Fragment>
           );
         })}
       </nav>
@@ -149,7 +152,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className="bg-surface-900/50 border border-surface-800 rounded-lg p-2.5 space-y-1">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-slate-300 truncate">
-                {activeState.config.name}
+                {activeState.serverInfo?.name || activeState.config.name}
               </span>
               <Badge tone="neutral" className="font-mono text-[10px] uppercase">
                 {activeState.config.transport}
@@ -158,7 +161,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <div className="text-[10px] font-mono text-slate-400">
               {activeState.serverInfo?.protocolVersion
                 ? `MCP ${activeState.serverInfo.protocolVersion}`
-                : 'Protocol 2024-11-05'}
+                : 'Protocol pending'}
+              {activeState.serverInfo?.version && ' · v' + activeState.serverInfo.version}
             </div>
           </div>
         )}

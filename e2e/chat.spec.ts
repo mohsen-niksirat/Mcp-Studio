@@ -16,3 +16,21 @@ test('review a calculator call before allowing it once', async ({ page }) => {
   await page.getByLabel('AI Provider').selectOption('nvidia');
   await expect(page.getByLabel('Model Identifier')).toHaveValue(/^nvidia\//);
 });
+
+test('chat starters produce editable drafts and respect text direction', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 744 });
+  await connectDemoServer(page);
+  await page.getByRole('button', { name: 'AI Chat Sandbox' }).click();
+  const draft = page.getByRole('textbox', { name: 'Chat message' });
+  await page.getByRole('button', { name: /Run a calculation/ }).click();
+  await expect(draft).toBeFocused();
+  await expect(draft).toHaveValue(/7 multiply 8/);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await draft.fill('سلام');
+  await expect(draft).toHaveCSS('direction', 'rtl');
+  await draft.fill('Hello');
+  await expect(draft).toHaveCSS('direction', 'ltr');
+  await page.setViewportSize({ width: 820, height: 550 });
+  await expect(draft).toBeInViewport();
+  await expect(page.getByTitle('Send message')).toBeInViewport();
+});

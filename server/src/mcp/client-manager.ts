@@ -528,7 +528,7 @@ export class MCPClientManager extends EventEmitter {
           },
           clientInfo: {
             name: 'mcp-studio',
-            version: '2.0.0'
+            version: '2.1.0'
           }
         })
           .then((initResult: any) => {
@@ -676,7 +676,7 @@ export class MCPClientManager extends EventEmitter {
     };
 
     const client = new Client(
-      { name: 'mcp-studio', version: '2.0.0' },
+      { name: 'mcp-studio', version: '2.1.0' },
       {
         capabilities: {},
         versionNegotiation: { mode: config.transport === 'streamable-http' ? 'auto' : 'legacy' }
