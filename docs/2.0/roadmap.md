@@ -80,3 +80,31 @@ No assertion timeout changed. Production Playwright passed 12/12 in 4.8 minutes
 with one worker and no retries. The earlier development-stack network errors
 remain unconfirmed. The installed SDK 1.32.1 declares 2025-11-25 as its latest
 revision. Phase 01 must verify negotiation separately from pagination.
+
+## Phase 01
+
+Adopt the [v2 TypeScript client](https://github.com/modelcontextprotocol/typescript-sdk)
+for remote sessions. Enable automatic negotiation on Streamable HTTP and
+keep SSE legacy. The raw stdio transport retains the existing process lifecycle,
+crash recovery, timeouts and legacy initialization. The SDK reports the
+negotiated remote revision. Local HTTP integration tests exercise 2026-07-28
+discovery and 2025-06-18 fallback with separate server responses. They check
+the revision header on each page and disconnect while a tool call is pending.
+
+Apply the [pagination contract](https://modelcontextprotocol.io/specification/2026-07-28/server/utilities/pagination)
+to all four discovery methods. Budget 100 pages and 10,000 entries per list
+to bound memory and work. Reject cycles and stale transport handles. Test
+with a subprocess that emits an empty middle page and opaque cursors.
+Preserve JSON-RPC error codes to distinguish unsupported resource methods
+from transport failures.
+
+Scope limits include modern stdio negotiation, multi-round-trip interactions,
+and generated client examples. The current tests exercise HTTP via loopback,
+not independent certification or public services. A disconnect rejects
+outstanding work locally and cannot guarantee remote side effects stopped.
+
+Verification on 2026-12-14 passed the server chain including pagination,
+15 client tests, both type checks, production build and all 12 Playwright
+cases in 2.9 minutes. Production E2E ran serially without retries. The stdio
+DEP0190 warning remains open. No new credentials or external test targets
+were added. The HTTP tests use loopback only.

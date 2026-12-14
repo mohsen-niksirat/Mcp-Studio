@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Protocol
+- Discover the HTTP protocol revision automatically with the v2 TypeScript client.
+- Report the accepted remote revision and stop advertising unimplemented remote callbacks.
+- Collect paginated catalogs and report failed continuation requests.
+
 ### Testing
 - Isolate Playwright server data and reset connections before demo scenarios.
 - Support testing the compiled app with MCP_E2E_PRODUCTION=1.

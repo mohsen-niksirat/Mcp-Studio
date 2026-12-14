@@ -134,6 +134,20 @@ Connects to remote endpoints over HTTP streaming:
 - `http://localhost:8000/sse`
 - Custom auth headers supported.
 
+### 3. `streamable-http`
+
+Use Node.js 20 or later. The backend uses `@modelcontextprotocol/client` 2.5.0.
+For a Streamable HTTP endpoint such as `http://localhost:8000/mcp`, the SDK
+probes with `server/discover` and negotiates the protocol revision. A legacy
+endpoint can still use `initialize`. The SSE and stdio paths retain their
+legacy handshakes. See [protocol coverage](docs/2.0/roadmap.md#phase-01).
+
+Studio follows continuation cursors for tools, prompts, resources and resource
+templates. Each list has a local limit of 100 pages and 10,000 entries.
+A repeated cursor, connection change or limit violation rejects the list.
+An unsupported resource method (-32601 on the initial request) returns an
+empty list for that method so its sibling can still load.
+
 ---
 
 ## 🔐 Secure AI Chat Proxy

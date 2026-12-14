@@ -1,9 +1,7 @@
+import { collectPages, type Catalog } from './pagination.js';
 import { spawn, ChildProcess } from 'child_process';
 import { EventEmitter } from 'events';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
+import { Client, SSEClientTransport, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import {
   ServerConfig,
   ServerState,
@@ -110,7 +108,7 @@ export class MCPClientManager extends EventEmitter {
   private activeState: ServerState | null = null;
   private activeProcess: ChildProcess | null = null;
   private sseClient: Client | null = null;
-  private remoteTransport: Transport | null = null;
+  private remoteTransport: SSEClientTransport | StreamableHTTPClientTransport | null = null;
   private mockServer: MockMCPServer = new MockMCPServer();
   private logs: JsonRpcMessageLog[] = [];
   private rpcIdCounter = 1;
@@ -651,7 +649,10 @@ export class MCPClientManager extends EventEmitter {
 
     const client = new Client(
       { name: 'mcp-studio', version: '1.0.0' },
-      { capabilities: { sampling: {}, roots: { listChanged: true } } }
+      {
+        capabilities: {},
+        versionNegotiation: { mode: config.transport === 'streamable-http' ? 'auto' : 'legacy' }
+      }
     );
     this.sseClient = client;
 
@@ -685,7 +686,7 @@ export class MCPClientManager extends EventEmitter {
       serverInfo: {
         name: info?.name || config.name,
         version: info?.version || 'unknown',
-        protocolVersion: MCP_PROTOCOL_VERSION
+        protocolVersion: client.getNegotiatedProtocolVersion()
       },
       connectedAt: Date.now(),
       lastPingMs: pingMs
@@ -839,7 +840,9 @@ export class MCPClientManager extends EventEmitter {
       });
 
       if (isError) {
-        pending.reject(new Error(msg.error.message || JSON.stringify(msg.error)));
+        pending.reject(Object.assign(new Error(msg.error.message || JSON.stringify(msg.error)), {
+          code: msg.error.code
+        }));
       } else {
         pending.resolve(msg.result);
       }
@@ -1009,6 +1012,24 @@ export class MCPClientManager extends EventEmitter {
   }
 
   // MCP Operations
+  private listCatalog<T>(method: Catalog): Promise<T[]> {
+    const client = this.sseClient;
+    const child = this.activeProcess;
+    const current = () => this.activeState?.status === 'connected'
+      && this.activeProcess === child && this.sseClient === client;
+    return collectPages<T>(method, params => {
+      if (!client) return this.sendJsonRpcRequest(method, params);
+      return this.sendSseRequest<unknown>(method, () => {
+        switch (method) {
+          case 'tools/list': return client.listTools(params);
+          case 'prompts/list': return client.listPrompts(params);
+          case 'resources/list': return client.listResources(params);
+          case 'resources/templates/list': return client.listResourceTemplates(params);
+        }
+      });
+    }, current);
+  }
+
   async listTools(): Promise<ToolItem[]> {
     if (!this.activeState || this.activeState.status !== 'connected') {
       throw new Error('Not connected to any MCP server');
@@ -1018,17 +1039,7 @@ export class MCPClientManager extends EventEmitter {
       return this.mockServer.getTools();
     }
 
-    // Remote sessions (SSE / streamable-http) are served by the SDK client;
-    // the raw JSON-RPC path below only works for stdio processes.
-    if (this.sseClient) {
-      const res = await this.sendSseRequest<any>('tools/list', () =>
-        this.sseClient!.listTools()
-      );
-      return res?.tools || [];
-    }
-
-    const res = await this.sendJsonRpcRequest('tools/list', {});
-    return res?.tools || [];
+    return this.listCatalog<ToolItem>('tools/list');
   }
 
   async callTool(name: string, args: Record<string, any> = {}): Promise<any> {
@@ -1094,30 +1105,11 @@ export class MCPClientManager extends EventEmitter {
       };
     }
 
-    if (this.sseClient) {
-      const [resList, tmplList] = await Promise.all([
-        this.sendSseRequest<any>('resources/list', () =>
-          this.sseClient!.listResources()
-        ).catch(() => ({ resources: [] })),
-        this.sendSseRequest<any>('resources/templates/list', () =>
-          this.sseClient!.listResourceTemplates()
-        ).catch(() => ({ resourceTemplates: [] }))
-      ]);
-      return {
-        resources: resList?.resources || [],
-        templates: tmplList?.resourceTemplates || []
-      };
-    }
-
-    const [resList, tmplList] = await Promise.all([
-      this.sendJsonRpcRequest('resources/list', {}).catch(() => ({ resources: [] })),
-      this.sendJsonRpcRequest('resources/templates/list', {}).catch(() => ({ resourceTemplates: [] }))
+    const [resources, templates] = await Promise.all([
+      this.listCatalog<ResourceItem>('resources/list'),
+      this.listCatalog<ResourceTemplateItem>('resources/templates/list')
     ]);
-
-    return {
-      resources: resList?.resources || [],
-      templates: tmplList?.resourceTemplates || []
-    };
+    return { resources, templates };
   }
 
   async readResource(uri: string): Promise<any> {
@@ -1177,15 +1169,7 @@ export class MCPClientManager extends EventEmitter {
       return this.mockServer.getPrompts();
     }
 
-    if (this.sseClient) {
-      const res = await this.sendSseRequest<any>('prompts/list', () =>
-        this.sseClient!.listPrompts()
-      );
-      return res?.prompts || [];
-    }
-
-    const res = await this.sendJsonRpcRequest('prompts/list', {});
-    return res?.prompts || [];
+    return this.listCatalog<PromptItem>('prompts/list');
   }
 
   async getPrompt(name: string, args: Record<string, any> = {}): Promise<any> {

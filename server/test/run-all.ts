@@ -15,7 +15,8 @@ const testFiles = [
   'test/rpc-timeout.test.ts',
   'test/connect-race.test.ts',
   'test/persistence.test.ts',
-  'test/crash-retry.test.ts'
+  'test/crash-retry.test.ts',
+  'test/pagination.test.ts'
 ];
 
 for (const file of testFiles) {
