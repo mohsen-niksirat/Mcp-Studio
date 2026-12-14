@@ -30,7 +30,7 @@ export default defineConfig({
   retries: isCI ? 2 : 0,
   reporter: isCI ? [['list'], ['html', { open: 'never' }]] : [['list']],
   use: {
-    baseURL: production ? 'http://127.0.0.1:4999' : 'http://localhost:5173',
+    baseURL: production ? 'http://127.0.0.1:14998' : 'http://localhost:5173',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure'
   },
@@ -45,8 +45,8 @@ export default defineConfig({
   webServer: production ? {
     command: 'node server/dist/index.js',
     cwd: join(__dirname, '..'),
-    env: { HOME: testHome, USERPROFILE: testHome, PORT: '4999' },
-    url: 'http://127.0.0.1:4999/api/servers',
+    env: { HOME: testHome, USERPROFILE: testHome, PORT: '14998' },
+    url: 'http://127.0.0.1:14998/api/servers',
     reuseExistingServer: false,
     timeout: 120_000
   } : [

@@ -1,3 +1,4 @@
+import { evaluate, fixture, validArgs, validCheck } from './evaluate';
 import React, { useState, useEffect } from 'react';
 import {
   AlertCircle,
@@ -23,7 +24,17 @@ interface CollectionsViewProps {
 }
 
 const normalizeImportedSuites = (raw: any): TestSuite[] => {
+  if (raw?.version === 1) raw = raw.suites;
   if (!Array.isArray(raw)) return [];
+  for (const suite of raw) {
+    if (!Array.isArray(suite?.steps)) throw Error();
+    for (const step of suite.steps) {
+      if (!step || typeof step.toolName !== 'string' || !step.toolName.trim() ||
+          (step.args !== undefined && !validArgs(step.args)) ||
+          (step.check !== undefined && !validCheck(step.check)) ||
+          (step.expectedSubstring !== undefined && typeof step.expectedSubstring !== 'string')) throw Error();
+    }
+  }
   return raw
     .filter((s) => s && typeof s === 'object' && !Array.isArray(s))
     .map((s) => ({
@@ -36,6 +47,7 @@ const normalizeImportedSuites = (raw: any): TestSuite[] => {
             .map((st: any) => ({
               id: typeof st.id === 'string' && st.id ? st.id : crypto.randomUUID(),
               toolName: st.toolName,
+              check: st.check,
               args: st.args && typeof st.args === 'object' && !Array.isArray(st.args) ? st.args : {},
               expectedSubstring:
                 typeof st.expectedSubstring === 'string' && st.expectedSubstring
@@ -91,6 +103,9 @@ export const CollectionsView: React.FC<CollectionsViewProps> = ({ tools }) => {
   const [showAddStep, setShowAddStep] = useState(false);
   const [newStepTool, setNewStepTool] = useState(tools[0]?.name || 'math_calculator');
   const [newStepArgs, setNewStepArgs] = useState('{}');
+  const [pointer, setPointer] = useState('');
+  const [expected, setExpected] = useState('');
+  const [issue, setIssue] = useState('');
   const [newStepAssert, setNewStepAssert] = useState('');
 
   useEffect(() => {
@@ -119,25 +134,39 @@ export const CollectionsView: React.FC<CollectionsViewProps> = ({ tools }) => {
 
   const handleAddStep = () => {
     if (!selectedSuite) return;
-    let parsedArgs = {};
+    let parsedArgs;
+    let check: TestStep['check'];
     try {
       parsedArgs = JSON.parse(newStepArgs);
     } catch {
-      parsedArgs = {};
+      return setIssue('Enter valid JSON arguments.');
+    }
+    if (!validArgs(parsedArgs)) return setIssue('Arguments must be a JSON object.');
+    if (pointer || expected) {
+      try {
+        check = { pointer, expected: JSON.parse(expected) };
+        if (!validCheck(check)) throw Error();
+      } catch {
+        return setIssue('Use a JSON Pointer starting with / and a JSON number, quoted string, boolean or null.');
+      }
     }
 
     const newStep: TestStep = {
       id: `step-${Date.now()}`,
       toolName: newStepTool,
       args: parsedArgs,
+      check,
       expectedSubstring: newStepAssert.trim() || undefined
     };
 
     setSuites((prev) =>
       prev.map((s) =>
-        s.id === selectedSuite.id ? { ...s, steps: [...s.steps, newStep] } : s
+        s.id === selectedSuite.id ? { ...s, lastRun: undefined, steps: [...s.steps, newStep] } : s
       )
     );
+    setPointer('');
+    setExpected('');
+    setIssue('');
     setShowAddStep(false);
     setNewStepArgs('{}');
     setNewStepAssert('');
@@ -148,7 +177,7 @@ export const CollectionsView: React.FC<CollectionsViewProps> = ({ tools }) => {
     setSuites((prev) =>
       prev.map((s) =>
         s.id === selectedSuite.id
-          ? { ...s, steps: s.steps.filter((st) => st.id !== stepId) }
+          ? { ...s, lastRun: undefined, steps: s.steps.filter((st) => st.id !== stepId) }
           : s
       )
     );
@@ -171,14 +200,9 @@ export const CollectionsView: React.FC<CollectionsViewProps> = ({ tools }) => {
         const outStr =
           res.content?.[0]?.text || JSON.stringify(res.structuredData || res);
 
-        let passed = true;
-        if (
-          step.expectedSubstring &&
-          !outStr.toLowerCase().includes(step.expectedSubstring.toLowerCase())
-        ) {
-          passed = false;
-          allPassed = false;
-        }
+        const error = evaluate(step, res);
+        const passed = !error;
+        if (!passed) allPassed = false;
 
         results.push({
           stepId: step.id,
@@ -186,9 +210,7 @@ export const CollectionsView: React.FC<CollectionsViewProps> = ({ tools }) => {
           success: passed,
           latencyMs: latency,
           output: outStr,
-          error: !passed
-            ? `Assertion failed: Output did not contain "${step.expectedSubstring}"`
-            : undefined
+          error
         });
       } catch (err: any) {
         allPassed = false;
@@ -223,13 +245,16 @@ export const CollectionsView: React.FC<CollectionsViewProps> = ({ tools }) => {
     );
   };
 
-  const handleExport = () => {
+  const handleExport = (report = false) => {
     const dataStr =
       'data:text/json;charset=utf-8,' +
-      encodeURIComponent(JSON.stringify(suites, null, 2));
+      encodeURIComponent(JSON.stringify(report ? {
+        version: 1, suiteId: selectedSuite.id, name: selectedSuite.name,
+        ...selectedSuite.lastRun, results: selectedSuite.lastRun?.results.map(({ output, ...result }) => result)
+      } : fixture(suites), null, 2));
     const dlAnchor = document.createElement('a');
     dlAnchor.setAttribute('href', dataStr);
-    dlAnchor.setAttribute('download', 'mcp-studio-collections.json');
+    dlAnchor.setAttribute('download', report ? 'mcp-studio-report.json' : 'mcp-studio-collections.json');
     dlAnchor.click();
   };
 
@@ -272,7 +297,7 @@ export const CollectionsView: React.FC<CollectionsViewProps> = ({ tools }) => {
               <input type="file" accept=".json" onChange={handleImport} className="hidden" />
             </label>
             <button
-              onClick={handleExport}
+              onClick={() => handleExport()}
               title="Export collections JSON"
               className="p-1.5 hover:bg-surface-800 rounded-md text-slate-400 hover:text-slate-200 transition-colors"
             >
@@ -360,6 +385,7 @@ export const CollectionsView: React.FC<CollectionsViewProps> = ({ tools }) => {
                 <Trash2 className="h-4 w-4" />
               </Button>
 
+              {selectedSuite.lastRun && <Button size="sm" disabled={isRunning} onClick={() => handleExport(true)}>Export report</Button>}
               <Button
                 variant="success"
                 onClick={handleRunSuite}
@@ -445,6 +471,17 @@ export const CollectionsView: React.FC<CollectionsViewProps> = ({ tools }) => {
                     />
                   </div>
 
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <label>Result JSON Pointer (optional)
+                      <input className="block w-full rounded bg-surface-900 p-2 font-mono" placeholder="/structuredContent/value"
+                        value={pointer} onChange={e => setPointer(e.target.value)} />
+                    </label>
+                    <label>Expected JSON value
+                      <input className="block w-full rounded bg-surface-900 p-2 font-mono" placeholder="56"
+                        value={expected} onChange={e => setExpected(e.target.value)} />
+                    </label>
+                  </div>
+                  {issue && <p role="alert" className="text-rose-300">{issue}</p>}
                   <div className="flex justify-end gap-2 pt-1">
                     <Button size="sm" variant="ghost" onClick={() => setShowAddStep(false)}>
                       Cancel
@@ -495,6 +532,7 @@ export const CollectionsView: React.FC<CollectionsViewProps> = ({ tools }) => {
                             {st.toolName}
                           </span>
                         </div>
+                        {st.check && <span className="font-mono text-brand-300">{st.check.pointer} = {JSON.stringify(st.check.expected)}</span>}
                         {st.expectedSubstring && (
                           <Badge tone="neutral" className="font-mono text-[10px] shrink-0">
                             asserts: "{st.expectedSubstring}"

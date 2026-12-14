@@ -105,6 +105,7 @@ export interface TestStep {
   toolName: string;
   args: Record<string, any>;
   expectedSubstring?: string;
+  check?: { pointer: string; expected: string | number | boolean | null };
 }
 
 export interface StepRunResult {

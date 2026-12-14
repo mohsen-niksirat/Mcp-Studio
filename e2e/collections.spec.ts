@@ -18,6 +18,11 @@ test.describe('Test collections', () => {
 
     // Add one step: math_calculator 7 x 8 asserting "56".
     await page.getByRole('button', { name: 'Add Step' }).click();
+    await page.getByLabel('Arguments JSON').fill('[]');
+    await page.getByRole('button', { name: 'Save Step' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'JSON object' })).toBeVisible();
+    await page.getByLabel('Result JSON Pointer').fill('/content/0/type');
+    await page.getByLabel('Expected JSON value').fill('"text"');
     await page.getByLabel('Target MCP Tool').selectOption('math_calculator');
     await page.getByLabel('Arguments JSON').fill('{"operation":"multiply","a":7,"b":8}');
     await page.getByLabel('Expected Substring Assertion (Optional)').fill('56');

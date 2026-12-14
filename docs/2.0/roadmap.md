@@ -178,3 +178,17 @@ Local verification passed the server suite, 22 client tests, both type
 checks, production build and all 24 browser tests in 2.6 minutes. The new
 browser case reviews a calculator call and checks NVIDIA preset selection.
 Authenticated provider verification remains pending.
+
+## Phase 05 live evidence and Phase 06
+
+The user supplied a live NVIDIA response and a calculator approval screen.
+The local demo backend recorded a matched request and response (mock-1)
+for 7 times 8 with result 56. Final provider synthesis was not visible.
+No key or screenshot is stored in this repository.
+
+Phase 06 adds typed scalar comparison, escaped paths and multi-block text
+matching. A successful transport carrying isError now fails evaluation.
+Fixtures exclude volatile results. Reports omit the raw output field but can
+include diagnostic values. Production Playwright runs on 14998 to avoid
+conflicts with a developer session on 4999.
+Server suite, 25 client tests, both type checks, production build and 24 browser tests passed. The browser suite took 4.3 minutes.

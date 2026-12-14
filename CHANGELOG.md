@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Evaluations
+- Validate object arguments and compare exact JSON scalar values via JSON Pointer.
+- Fail steps on tool errors and reset previous results after editing steps.
+- Separate versioned collection definitions from downloadable run reports.
+
 ### AI Playground
 - Add NVIDIA through the OpenAI-compatible proxy and keep provider keys out of new browser settings writes.
 - Review each tool call, reject oversized batches and cancel active chat requests.

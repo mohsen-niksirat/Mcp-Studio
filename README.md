@@ -341,7 +341,7 @@ Distributed under the MIT License. See `LICENSE` for more information.
 
 See [2.0 engineering notes](docs/2.0/roadmap.md). Stop local services on 4999 and 5173 before running Playwright. Each run starts its own backend with a temporary home directory.
 
-For production E2E, run pnpm build first, then set MCP_E2E_PRODUCTION=1 for pnpm --dir e2e test. This uses the compiled Express server on port 4999 without Vite.
+For production E2E, run pnpm build first, then set MCP_E2E_PRODUCTION=1 for pnpm --dir e2e test. This uses the compiled Express server on port 14998 without Vite.
 
 ## Keyboard navigation
 
@@ -379,3 +379,14 @@ server name. Decline stops the batch. A turn accepts at most four tool calls
 in one batch. With tools enabled the OpenAI-compatible adapter requests a
 single non-streaming plan to retain original call IDs. **Stop response**
 cancels browser requests. It cannot undo already executed actions.
+
+## Collection checks
+
+Test Suites accepts version 1 fixtures shaped like `{"version":1,"suites":[]}`
+and legacy arrays. Export collections to save definitions without last-run data.
+Import replaces the current suite list. Save a backup before importing.
+To check a typed value, enter a JSON Pointer such as `/content/0/type`
+and a JSON value such as `"text"`. A numeric 56 differs from the string
+`"56"`. All configured checks must pass. Tool failures fail the step.
+Export report downloads step status, timing and diagnostics without raw output.
+Review diagnostics and arguments for private values before sharing.
