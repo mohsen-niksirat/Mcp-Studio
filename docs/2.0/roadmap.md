@@ -221,3 +221,15 @@ only, with an opaque frame origin and no privileged bridge operations.
 External assets, tool-only UI resources absent from the resource catalog,
 automatic tool-result delivery and vendor-specific extensions are out of scope.
 Server tests, 25 client tests, both type checks, production build and 33 browser tests passed. Browser time was 6.6 minutes.
+
+## Phase 10 | Windows distribution
+
+Version 2.0.0 packages the web client, Node bundles, CLI, example, guide and
+Go launcher together. Node remains a runtime prerequisite. Local verification
+used Windows x64, Node 24.22.3 and Go 1.27.2. Server tests, 25 client tests,
+both type checks, go vet, production build and all 33 Playwright tests passed
+(Chromium, Firefox and WebKit, 7 minutes). The extracted launcher served HTML
+and JSON on an isolated port from a different working directory. The packaged
+calculator collection passed. CI rebuilds the ZIP and checksum for each tag.
+The checksum verifies file integrity. There is no code signing certificate.
+See [release notes](release.md) for upgrade and rollback instructions.

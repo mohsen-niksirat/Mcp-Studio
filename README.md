@@ -6,7 +6,7 @@
 *The "Postman for MCP" — Connect, Inspect, Test, Benchmark, and Debug MCP Servers with Zero Friction.*
 
 [![Live Demo](https://img.shields.io/badge/⚡_Live_Demo-Open_in_Browser-6366f1?style=for-the-badge&logo=googlechrome&logoColor=white)](https://mohsen-niksirat.github.io/Mcp-Studio/)
-[![Windows Desktop](https://img.shields.io/badge/Windows-Download_.exe-blue?style=for-the-badge&logo=windows)](https://github.com/mohsen-niksirat/Mcp-Studio/releases)
+[![Windows Desktop](https://img.shields.io/badge/Windows-Download_ZIP-blue?style=for-the-badge&logo=windows)](https://github.com/mohsen-niksirat/Mcp-Studio/releases)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-indigo.svg)](https://opensource.org/licenses/MIT)
 [![Release](https://img.shields.io/github/v/release/mohsen-niksirat/Mcp-Studio)](https://github.com/mohsen-niksirat/Mcp-Studio/releases)
@@ -136,7 +136,7 @@ Connects to remote endpoints over HTTP streaming:
 
 ### 3. `streamable-http`
 
-Use Node.js 20 or later. The backend uses `@modelcontextprotocol/client` 2.5.0.
+Use Node.js 22 or 24. The backend uses `@modelcontextprotocol/client` 2.5.0.
 For a Streamable HTTP endpoint such as `http://localhost:8000/mcp`, the SDK
 probes with `server/discover` and negotiates the protocol revision. A legacy
 endpoint can still use `initialize`. The SSE and stdio paths retain their
@@ -305,7 +305,7 @@ the design constraints behind the serial execution.
 - [x] 1-Click Code Snippet Generator (Python, TypeScript, cURL)
 - [x] Test Collections & Scenario Runner with assertions & JSON export
 - [x] Raycast-style Command Palette (Ctrl+K)
-- [x] Standalone Windows desktop package (.exe)
+- [x] Windows x64 ZIP with launcher (requires Node.js)
 - [x] Secure server-side AI chat proxy (provider keys never in URLs)
 - [x] Crash-resilient connections with a dedicated reconnect endpoint
 - [x] Coverage reporting (c8 + Vitest) with Codecov badge
@@ -435,3 +435,7 @@ preview**. The preview supports the 2026-01-26 initialization handshake
 and inline scripts. It does not grant tool calls, external requests through
 the host, conversation access or automatic result delivery. Use only trusted
 resources. Closing the preview removes the frame.
+
+## Windows release
+
+See the [2.0 installation, verification and rollback guide](docs/2.0/release.md). For a local package, run `pnpm install --frozen-lockfile`, `pnpm build` and `pwsh -File scripts/package-windows.ps1` with the Windows x64 Go toolchain specified in desktop/go.mod. The script verifies an extracted copy before writing the ZIP and SHA-256 file to dist.

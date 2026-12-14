@@ -1,8 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
+	"io"
 	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -22,6 +25,15 @@ func isPortOpen(port int) bool {
 
 func main() {
 	port := 4999
+	smoke := len(os.Args) == 2 && os.Args[1] == "--smoke-test"
+	if smoke {
+		l, err := net.Listen("tcp4", "127.0.0.1:0")
+		if err != nil {
+			os.Exit(1)
+		}
+		port = l.Addr().(*net.TCPAddr).Port
+		l.Close()
+	}
 	exePath, err := os.Executable()
 	if err != nil {
 		exePath, _ = filepath.Abs(".")
@@ -45,20 +57,45 @@ func main() {
 				HideWindow:    true,
 				CreationFlags: 0x08000000, // CREATE_NO_WINDOW
 			}
-			_ = serverCmd.Start()
+			serverCmd.Dir = filepath.Dir(filepath.Dir(filepath.Dir(serverScript)))
+			serverCmd.Env = append(os.Environ(), fmt.Sprintf("PORT=%d", port))
+			if smoke {
+				serverCmd.Env = append(serverCmd.Env, "MCP_STUDIO_DISABLE_PERSISTENCE=1")
+			}
+			if err := serverCmd.Start(); err != nil {
+				os.Exit(1)
+			}
 		}
 	}
 
-	appURL := fmt.Sprintf("http://localhost:%d", port)
+	appURL := fmt.Sprintf("http://127.0.0.1:%d", port)
 
-	// Wait up to 5 seconds for server to be ready
-	for i := 0; i < 25; i++ {
+	// Wait up to 15 seconds for server to be ready
+	for i := 0; i < 75; i++ {
 		if isPortOpen(port) {
 			break
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
 
+	if smoke {
+		if serverCmd == nil {
+			os.Exit(1)
+		}
+		ok := check(appURL+"/", "<div id=\"root\"") && check(appURL+"/api/servers", "application/json")
+		err := serverCmd.Process.Kill()
+		serverCmd.Wait()
+		if !ok || err != nil {
+			os.Exit(1)
+		}
+		return
+	}
+	if !isPortOpen(port) {
+		if serverCmd != nil {
+			serverCmd.Process.Kill()
+		}
+		os.Exit(1)
+	}
 	// Launch in dedicated Window using Edge / Chrome app mode
 	launched := false
 	if runtime.GOOS == "windows" {
@@ -102,4 +139,21 @@ func openDefaultBrowser(url string) {
 		cmd = exec.Command("xdg-open", url)
 	}
 	_ = cmd.Start()
+}
+
+func check(url, marker string) bool {
+	client := http.Client{Timeout: 3 * time.Second}
+	res, err := client.Get(url)
+	if err != nil {
+		return false
+	}
+	defer res.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+	if err != nil || res.StatusCode != 200 {
+		return false
+	}
+	if marker == "application/json" {
+		return bytes.HasPrefix([]byte(res.Header.Get("Content-Type")), []byte(marker))
+	}
+	return bytes.Contains(body, []byte(marker))
 }

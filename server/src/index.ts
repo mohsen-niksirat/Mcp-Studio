@@ -428,7 +428,7 @@ app.use((req, res, next) => {
   });
 });
 
-server.listen(PORT, () => {
+server.listen(PORT, "127.0.0.1", () => {
   console.log(`🚀 [MCP-Studio Server] Listening on http://localhost:${PORT}`);
   console.log(`🔌 [MCP-Studio Server] WebSocket ready at ws://localhost:${PORT}`);
 });
