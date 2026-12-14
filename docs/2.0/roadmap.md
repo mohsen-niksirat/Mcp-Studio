@@ -201,3 +201,11 @@ object changes. Include failed samples in the success rate only. The
 nearest-rank estimate is discrete, so small runs often have identical P95
 and P99. Baselines are not comparable across different server catalogs.
 Server suite, 25 client tests, type checks, production build and all 27 browser tests passed in the phase verification. Browser time was 5.7 minutes.
+
+## Phase 08
+
+The CLI validates the complete collection before dispatch. The local SDK
+accepts an injected invocation function or an active loopback Studio target.
+The UI and SDK share server/src/evaluate.ts. Verified exit codes 0, 1 and 2,
+server tests, 25 client tests, both type checks, build and 27 E2E tests.
+The GitHub CI step uses the bundled calculator. Remote CI is tracked separately.

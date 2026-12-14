@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Automation
+- Run versioned collections from the CLI and SDK with shared assertions, JSON reports and a CI calculator check.
+
 ### Performance Lab
 - Configure warmup and bounded concurrency for tool discovery.
 - Separate failures from successful latency samples and expose P50, P95 and P99.

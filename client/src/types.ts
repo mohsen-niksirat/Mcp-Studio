@@ -108,35 +108,7 @@ export interface BenchmarkStats {
 
 export type ActiveTab = 'chat' | 'tools' | 'resources' | 'prompts' | 'collections' | 'traffic' | 'benchmark';
 
-export interface TestStep {
-  id: string;
-  toolName: string;
-  args: Record<string, any>;
-  expectedSubstring?: string;
-  check?: { pointer: string; expected: string | number | boolean | null };
-}
-
-export interface StepRunResult {
-  stepId: string;
-  toolName: string;
-  success: boolean;
-  latencyMs: number;
-  output?: string;
-  error?: string;
-}
-
-export interface TestSuite {
-  id: string;
-  name: string;
-  description?: string;
-  steps: TestStep[];
-  lastRun?: {
-    timestamp: number;
-    passed: boolean;
-    totalLatencyMs: number;
-    results: StepRunResult[];
-  };
-}
+export type { TestStep, StepRunResult, TestSuite } from '../../server/src/evaluate';
 
 export interface ChatToolCall {
   id: string;

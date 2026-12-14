@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "suites": [{
+    "id": "arithmetic",
+    "name": "Calculator",
+    "steps": [{
+      "id": "product",
+      "toolName": "math_calculator",
+      "args": { "operation": "multiply", "a": 7, "b": 8 },
+      "expectedSubstring": "= 56",
+      "check": { "pointer": "/content/0/type", "expected": "text" }
+    }]
+  }]
+}

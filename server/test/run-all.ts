@@ -19,7 +19,8 @@ const testFiles = [
   'test/pagination.test.ts',
   'test/privacy.test.ts',
   'test/oauth.test.ts',
-  'test/benchmark.test.ts'
+  'test/benchmark.test.ts',
+  'test/sdk.test.ts'
 ];
 
 for (const file of testFiles) {

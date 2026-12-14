@@ -399,3 +399,26 @@ at the number of rounds). Warmup runs serially and is excluded from elapsed
 time and percentiles. P50, P95 and P99 use nearest rank on successful samples.
 An entirely failed run has null latency statistics. Mock timings measure
 in-process work only. The standalone browser demo keeps its basic benchmark.
+
+## CLI and SDK
+
+After `pnpm build`, run the checked-in calculator suite from the repository root.
+
+```sh
+node bin/mcp-studio.js run examples/calculator.json --demo
+```
+
+Use `--studio http://127.0.0.1:4999 --server ID` instead of `--demo` to
+run a trusted version 1 file against an explicitly selected active server.
+Find its ID in GET /api/servers. Review all actions before execution. CLI
+runs are sequential and do not ask for per-step approval. Exit 0 means pass,
+1 means a failed step, and 2 means a configuration or input error.
+The local SDK uses the same evaluator as Test Suites.
+
+```js
+import { runCollection, studioClient } from './server/dist/sdk.js';
+import { readFile } from 'node:fs/promises';
+const suite = JSON.parse(await readFile('examples/calculator.json', 'utf8'));
+const invoke = studioClient('http://127.0.0.1:4999', 'demo-mock-server');
+console.log(await runCollection(suite, invoke));
+```

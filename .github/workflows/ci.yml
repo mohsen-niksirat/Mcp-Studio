@@ -78,6 +78,9 @@ jobs:
       - name: Build server
         run: pnpm --filter mcp-studio-server build
 
+      - name: Verify CLI against the bundled calculator
+        run: node bin/mcp-studio.js run examples/calculator.json --demo
+
       # The whole monorepo must build cleanly (client dist + server dist).
       - name: Build entire monorepo
         run: pnpm build
