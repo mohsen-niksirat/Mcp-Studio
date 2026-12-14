@@ -1,3 +1,4 @@
+import { measure } from './benchmark.js';
 import { BrowserGrant, secureEndpoint } from './oauth.js';
 import { publicConfig, publicTrace } from './privacy.js';
 import { collectPages, type Catalog } from './pagination.js';
@@ -11,8 +12,7 @@ import {
   ToolItem,
   ResourceItem,
   ResourceTemplateItem,
-  PromptItem,
-  BenchmarkResult
+  PromptItem
 } from '../types.js';
 import { MockMCPServer } from './mock-server.js';
 import { ServerStore } from './server-store.js';
@@ -1256,52 +1256,18 @@ export class MCPClientManager extends EventEmitter {
     };
   }
 
-  async runBenchmark(iterations = 5): Promise<{
-    iterations: number;
-    avgLatencyMs: number;
-    minLatencyMs: number;
-    maxLatencyMs: number;
-    successRate: number;
-    results: BenchmarkResult[];
-  }> {
-    // Clamp to a sane range: 0/negative/NaN would produce NaN averages and
-    // division by zero, and absurd values would hammer the server.
-    const safeIterations = Math.min(Math.max(Math.floor(Number(iterations) || 0), 1), 100);
-    const results: BenchmarkResult[] = [];
+  private measuring = false;
 
-    for (let i = 0; i < safeIterations; i++) {
-      const start = Date.now();
-      try {
-        await this.listTools();
-        results.push({
-          toolName: 'tools/list (health ping)',
-          latencyMs: Date.now() - start,
-          success: true,
-          timestamp: Date.now()
-        });
-      } catch (err: any) {
-        results.push({
-          toolName: 'tools/list (health ping)',
-          latencyMs: Date.now() - start,
-          success: false,
-          error: err.message,
-          timestamp: Date.now()
-        });
-      }
+  async runBenchmark(iterations = 5, warmup = 0, concurrency = 1) {
+    const target = this.activeState;
+    if (!target || target.status !== 'connected') throw new Error('Connect before benchmarking');
+    if (this.measuring) throw new Error('Benchmark already running');
+    this.measuring = true;
+    try {
+      return await measure(() => this.listTools(), () => this.activeState === target,
+        iterations, warmup, concurrency);
+    } finally {
+      this.measuring = false;
     }
-
-    const latencies = results.map((r) => r.latencyMs);
-    const successCount = results.filter((r) => r.success).length;
-
-    return {
-      iterations: safeIterations,
-      avgLatencyMs: latencies.length
-        ? Math.round(latencies.reduce((a, b) => a + b, 0) / latencies.length)
-        : 0,
-      minLatencyMs: latencies.length ? Math.min(...latencies) : 0,
-      maxLatencyMs: latencies.length ? Math.max(...latencies) : 0,
-      successRate: safeIterations ? Math.round((successCount / safeIterations) * 100) : 0,
-      results
-    };
   }
 }

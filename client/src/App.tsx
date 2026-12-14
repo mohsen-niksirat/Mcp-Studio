@@ -442,7 +442,7 @@ export const App: React.FC = () => {
           )}
 
           {activeTab === 'benchmark' && (
-            <BenchmarkView activeState={activeState} />
+            <BenchmarkView key={activeState?.connectedAt} activeState={activeState} />
           )}
         </main>
       </div>

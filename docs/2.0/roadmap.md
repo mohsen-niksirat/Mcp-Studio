@@ -192,3 +192,12 @@ Fixtures exclude volatile results. Reports omit the raw output field but can
 include diagnostic values. Production Playwright runs on 14998 to avoid
 conflicts with a developer session on 4999.
 Server suite, 25 client tests, both type checks, production build and 24 browser tests passed. The browser suite took 4.3 minutes.
+
+## Phase 07
+
+Measure full catalog operations using a monotonic clock. At most one
+benchmark runs per manager. Workers stop scheduling when the connection
+object changes. Include failed samples in the success rate only. The
+nearest-rank estimate is discrete, so small runs often have identical P95
+and P99. Baselines are not comparable across different server catalogs.
+Server suite, 25 client tests, type checks, production build and all 27 browser tests passed in the phase verification. Browser time was 5.7 minutes.

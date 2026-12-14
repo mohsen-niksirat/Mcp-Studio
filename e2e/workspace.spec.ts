@@ -29,3 +29,13 @@ test('failed tool discovery is visible and retry restores tools', async ({ page 
   await expect(page.getByRole('button', { name: 'math_calculator' })).toBeVisible();
   await expect(page.getByText('Could not load tools.')).toHaveCount(0);
 });
+
+test('benchmark separates warmup from concurrent samples', async ({ page }) => {
+  await connectDemoServer(page);
+  await page.getByRole('button', { name: 'Benchmark' }).click();
+  await page.getByLabel('Warmup').selectOption('3');
+  await page.getByLabel('Concurrency').selectOption('2');
+  await page.getByRole('button', { name: 'Start Benchmark' }).click();
+  await expect(page.getByText(/10 measured · 2 concurrent .*3 warmup/)).toBeVisible();
+  await expect(page.getByText('P95', { exact: true })).toBeVisible();
+});

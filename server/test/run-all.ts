@@ -18,7 +18,8 @@ const testFiles = [
   'test/crash-retry.test.ts',
   'test/pagination.test.ts',
   'test/privacy.test.ts',
-  'test/oauth.test.ts'
+  'test/oauth.test.ts',
+  'test/benchmark.test.ts'
 ];
 
 for (const file of testFiles) {

@@ -218,12 +218,12 @@ export const api = {
     return res.json();
   },
 
-  async runBenchmark(iterations = 5): Promise<BenchmarkStats> {
+  async runBenchmark(iterations = 5, warmup = 0, concurrency = 1): Promise<BenchmarkStats> {
     if (isStandaloneWeb) return browserAdapter.runBenchmark(iterations);
     const res = await fetch(`${API_BASE}/servers/active/benchmark`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ iterations })
+      body: JSON.stringify({ iterations, warmup, concurrency })
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({ error: 'Benchmark failed' }));

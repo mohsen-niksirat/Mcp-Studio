@@ -55,6 +55,8 @@ const MetricCard: React.FC<MetricCardProps> = ({
 );
 
 export const BenchmarkView: React.FC<BenchmarkViewProps> = ({ activeState }) => {
+  const [warmup, setWarmup] = useState(1);
+  const [workers, setWorkers] = useState(1);
   const [iterations, setIterations] = useState(10);
   const [isRunning, setIsRunning] = useState(false);
   const [stats, setStats] = useState<BenchmarkStats | null>(null);
@@ -64,7 +66,7 @@ export const BenchmarkView: React.FC<BenchmarkViewProps> = ({ activeState }) => 
     setIsRunning(true);
     setError(null);
     try {
-      const data = await api.runBenchmark(iterations);
+      const data = await api.runBenchmark(iterations, warmup, workers);
       setStats(data);
     } catch (e: any) {
       setError(e.message || 'Benchmark run failed');
@@ -87,12 +89,25 @@ export const BenchmarkView: React.FC<BenchmarkViewProps> = ({ activeState }) => 
             </h2>
           </div>
           <p className="text-xs text-slate-400 mt-1 max-w-xl">
-            Measure JSON-RPC roundtrip latency across repeated calls against
-            the active server.
+            Measure tools/list discovery, including pagination. Percentiles use successful samples only.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {!api.isWebStandalone() && <>
+            <label className="text-xs text-slate-300">Warmup
+              <select className="bg-surface-900 rounded p-2 ml-2" value={warmup} disabled={isRunning}
+                onChange={e => setWarmup(Number(e.target.value))}>
+                {[0,1,3,5,10].map(n => <option key={n}>{n}</option>)}
+              </select>
+            </label>
+            <label className="text-xs text-slate-300">Concurrency
+              <select className="bg-surface-900 rounded p-2 ml-2" value={workers} disabled={isRunning}
+                onChange={e => setWorkers(Number(e.target.value))}>
+                {[1,2,4,8].map(n => <option key={n}>{n}</option>)}
+              </select>
+            </label>
+          </>}
           <div className="flex items-center gap-2 bg-surface-900 border border-surface-800 rounded-lg px-3 py-1.5 text-xs text-slate-300">
             <span>Rounds</span>
             <select
@@ -197,21 +212,21 @@ export const BenchmarkView: React.FC<BenchmarkViewProps> = ({ activeState }) => 
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <MetricCard
                   label="Avg Latency"
-                  value={stats.avgLatencyMs}
+                  value={stats.avgLatencyMs ?? '—'}
                   unit="ms"
                   icon={Gauge}
                   tone="brand"
                 />
                 <MetricCard
                   label="Min Latency"
-                  value={stats.minLatencyMs}
+                  value={stats.minLatencyMs ?? '—'}
                   unit="ms"
                   icon={Timer}
                   tone="success"
                 />
                 <MetricCard
                   label="Max Latency"
-                  value={stats.maxLatencyMs}
+                  value={stats.maxLatencyMs ?? '—'}
                   unit="ms"
                   icon={TrendingUp}
                   tone="warning"
@@ -225,6 +240,17 @@ export const BenchmarkView: React.FC<BenchmarkViewProps> = ({ activeState }) => 
                 />
               </div>
 
+              {stats.p50 !== undefined && <>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <MetricCard label="P50" value={stats.p50 ?? '—'} unit="ms" icon={Timer} />
+                  <MetricCard label="P95" value={stats.p95 ?? '—'} unit="ms" icon={Timer} />
+                  <MetricCard label="P99" value={stats.p99 ?? '—'} unit="ms" icon={Timer} />
+                  <MetricCard label="Failures" value={stats.failures ?? 0} icon={AlertCircle} tone={stats.failures ? 'warning' : 'neutral'} />
+                </div>
+                <p role="status" className="text-xs text-slate-300">
+                  {stats.iterations} measured · {stats.concurrency} concurrent · {stats.elapsedMs} ms elapsed · {stats.warmup} warmup ({stats.warmupFailures} failed)
+                </p>
+              </>}
               {/* Latency breakdown */}
               <Card>
                 <CardBody className="space-y-3">

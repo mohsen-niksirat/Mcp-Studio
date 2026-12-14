@@ -390,3 +390,12 @@ and a JSON value such as `"text"`. A numeric 56 differs from the string
 `"56"`. All configured checks must pass. Tool failures fail the step.
 Export report downloads step status, timing and diagnostics without raw output.
 Review diagnostics and arguments for private values before sharing.
+
+## Performance Lab
+
+Benchmark measures end-to-end tools/list discovery on one connection. Set
+warmup (0–10), measured rounds (1–100 via API) and concurrency (1–8, capped
+at the number of rounds). Warmup runs serially and is excluded from elapsed
+time and percentiles. P50, P95 and P99 use nearest rank on successful samples.
+An entirely failed run has null latency statistics. Mock timings measure
+in-process work only. The standalone browser demo keeps its basic benchmark.

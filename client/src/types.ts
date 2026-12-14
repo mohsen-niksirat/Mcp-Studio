@@ -84,10 +84,18 @@ export interface PromptItem {
 }
 
 export interface BenchmarkStats {
+  p50?: number | null;
+  p95?: number | null;
+  p99?: number | null;
+  warmup?: number;
+  warmupFailures?: number;
+  failures?: number;
+  concurrency?: number;
+  elapsedMs?: number;
   iterations: number;
-  avgLatencyMs: number;
-  minLatencyMs: number;
-  maxLatencyMs: number;
+  avgLatencyMs: number | null;
+  minLatencyMs: number | null;
+  maxLatencyMs: number | null;
   successRate: number;
   results: {
     toolName?: string;

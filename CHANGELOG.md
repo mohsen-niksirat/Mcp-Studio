@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Performance Lab
+- Configure warmup and bounded concurrency for tool discovery.
+- Separate failures from successful latency samples and expose P50, P95 and P99.
+
 ### Evaluations
 - Validate object arguments and compare exact JSON scalar values via JSON Pointer.
 - Fail steps on tool errors and reset previous results after editing steps.

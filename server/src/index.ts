@@ -335,7 +335,7 @@ app.post('/api/servers/active/prompts/get', async (req, res) => {
 app.post('/api/servers/active/benchmark', async (req, res) => {
   try {
     const iterations = Number(req.body.iterations) || 5;
-    const stats = await clientManager.runBenchmark(iterations);
+    const stats = await clientManager.runBenchmark(iterations, req.body.warmup, req.body.concurrency);
     res.json(stats);
   } catch (err: any) {
     res.status(500).json({ error: publicTrace(err.message) });
